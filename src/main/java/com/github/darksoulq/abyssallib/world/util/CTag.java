@@ -20,6 +20,10 @@ public class CTag {
         baseTag = base;
     }
 
+    public CTag(CTag base) {
+        baseTag = base.toVanilla();
+    }
+
     public void set(String key, String value) {
         baseTag.putString(key, value);
     }
@@ -134,46 +138,5 @@ public class CTag {
 
     public CompoundTag toVanilla() {
         return baseTag;
-    }
-
-    public static CTag getCTag(ItemStack stack) {
-        net.minecraft.world.item.ItemStack nms = CraftItemStack.asNMSCopy(stack);
-        CustomData dta = nms.get(DataComponents.CUSTOM_DATA);
-        if (dta == null) dta = CustomData.EMPTY;
-
-        CompoundTag tag = dta.copyTag();
-        Optional<CompoundTag> customData = tag.getCompound("CustomData");
-
-        if (customData.isPresent()) {
-            return new CTag(customData.get());
-        } else {
-            CompoundTag custom = new CompoundTag();
-            tag.put("CustomData", custom);
-            return new CTag(custom);
-        }
-    }
-
-    public static void setCTag(CTag container, ItemStack stack) {
-        net.minecraft.world.item.ItemStack nms = CraftItemStack.asNMSCopy(stack);
-        CustomData data = nms.get(DataComponents.CUSTOM_DATA);
-        if (data == null) data = CustomData.EMPTY;
-
-        CompoundTag tag = data.copyTag();
-        CompoundTag vanillaContainer = container.toVanilla();
-
-        if (vanillaContainer.isEmpty()) {
-            tag.remove("CustomData");
-        } else {
-            tag.put("CustomData", vanillaContainer);
-        }
-
-        if (tag.isEmpty()) {
-            nms.remove(DataComponents.CUSTOM_DATA);
-        } else {
-            nms.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
-        }
-
-        ItemStack updated = CraftItemStack.asBukkitCopy(nms);
-        stack.setItemMeta(updated.getItemMeta());
     }
 }

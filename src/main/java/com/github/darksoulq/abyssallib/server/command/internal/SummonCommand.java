@@ -25,7 +25,7 @@ public class SummonCommand extends BaseCommand {
         setRequirement(DefaultConditions.hasPerm(PluginPermissions.ENTITY_SUMMON));
 
         RequiredArgumentBuilder<CommandSourceStack, FinePositionResolver> location = Commands.argument("location", ArgumentTypes.finePosition(false));
-        RequiredArgumentBuilder<CommandSourceStack, CustomEntity<? extends LivingEntity>> entity = Commands.argument("entity", RegistryEntryArgument.registryEntry(Registries.ENTITIES));
+        RequiredArgumentBuilder<CommandSourceStack, CustomEntity> entity = Commands.argument("entity", RegistryEntryArgument.registryEntry(Registries.ENTITIES));
 
         addSyntax(SummonCommand::summonExecutor, location, entity);
     }
@@ -40,14 +40,14 @@ public class SummonCommand extends BaseCommand {
         }
 
         Location loc = position.resolve(ctx.getSource()).toLocation(sourceLoc.getWorld());
-        CustomEntity<?> entity = ctx.getArgument("entity", CustomEntity.class);
+        CustomEntity entity = ctx.getArgument("entity", CustomEntity.class);
 
         if (entity == null) {
             CommandUtil.reply(ctx, "<red>Unknown entity</red>");
             return CommandResult.failure();
         }
 
-        entity.clone().spawn(loc, CustomEntitySpawnEvent.SpawnReason.PLUGIN);
+        entity.spawn(loc, CustomEntitySpawnEvent.SpawnReason.PLUGIN);
         CommandUtil.reply(ctx, "Summoned new " + entity.getId().asString());
 
         return CommandResult.success();

@@ -171,7 +171,7 @@ public class NMSWorldGenAccess implements WorldGenAccess {
      * @param entity Custom entity instance
      */
     @Override
-    public void addEntity(double x, double y, double z, @NotNull CustomEntity<?> entity) {
+    public void addEntity(double x, double y, double z, @NotNull CustomEntity entity) {
         Location spawnLoc = new Location(world, x, y, z);
         Entity nativeEntity = region.spawnEntity(spawnLoc, entity.getBaseType());
         entity.spawnFromInstance(nativeEntity);

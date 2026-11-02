@@ -1,7 +1,7 @@
 package com.github.darksoulq.abyssallib.server.event.custom.entity;
 
-import com.github.darksoulq.abyssallib.world.data.attribute.Attribute;
-import com.github.darksoulq.abyssallib.world.data.attribute.AttributeModifier;
+import com.github.darksoulq.abyssallib.world.data.attribute.CustomAttribute;
+import com.github.darksoulq.abyssallib.world.data.attribute.CustomAttributeModifier;
 import org.bukkit.entity.Entity;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
@@ -28,12 +28,12 @@ public class EntityAttributeModifierAddEvent extends Event implements Cancellabl
     /**
      * The attribute to which the modifier is being added.
      */
-    private final Attribute attribute;
+    private final CustomAttribute attribute;
 
     /**
      * The modifier object containing the value and operation type.
      */
-    private AttributeModifier modifier;
+    private CustomAttributeModifier modifier;
 
     /**
      * The current cancellation state of this event.
@@ -44,10 +44,10 @@ public class EntityAttributeModifierAddEvent extends Event implements Cancellabl
      * Constructs a new EntityAttributeModifierAddEvent.
      *
      * @param entity    The {@link Entity} receiving the modifier.
-     * @param attribute The {@link Attribute} instance being modified.
-     * @param modifier  The {@link AttributeModifier} object to be added.
+     * @param attribute The {@link CustomAttribute} instance being modified.
+     * @param modifier  The {@link CustomAttributeModifier} object to be added.
      */
-    public EntityAttributeModifierAddEvent(@NotNull Entity entity, @NotNull Attribute attribute, @NotNull AttributeModifier modifier) {
+    public EntityAttributeModifierAddEvent(@NotNull Entity entity, @NotNull CustomAttribute attribute, @NotNull CustomAttributeModifier modifier) {
         this.entity = entity;
         this.attribute = attribute;
         this.modifier = modifier;
@@ -65,27 +65,27 @@ public class EntityAttributeModifierAddEvent extends Event implements Cancellabl
     /**
      * Retrieves the specific attribute that the modifier is being applied to.
      *
-     * @return The {@link Attribute} definition.
+     * @return The {@link CustomAttribute} definition.
      */
-    public @NotNull Attribute getAttribute() {
+    public @NotNull CustomAttribute getAttribute() {
         return attribute;
     }
 
     /**
      * Retrieves the current modifier object that is proposed to be added.
      *
-     * @return The {@link AttributeModifier} instance.
+     * @return The {@link CustomAttributeModifier} instance.
      */
-    public @NotNull AttributeModifier getModifier() {
+    public @NotNull CustomAttributeModifier getModifier() {
         return modifier;
     }
 
     /**
      * Sets a new modifier object to be added instead of the original one.
      *
-     * @param modifier The replacement {@link AttributeModifier} instance.
+     * @param modifier The replacement {@link CustomAttributeModifier} instance.
      */
-    public void setModifier(@NotNull AttributeModifier modifier) {
+    public void setModifier(@NotNull CustomAttributeModifier modifier) {
         this.modifier = modifier;
     }
 

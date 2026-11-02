@@ -11,11 +11,11 @@ import java.util.Map;
  * Represents an active instance of an attribute on a specific entity.
  * Manages the base value and all applied modifiers to compute the final value.
  */
-public class AttributeInstance {
+public class CustomAttributeInstance {
     /**
      * The attribute definition this instance represents.
      */
-    private final Attribute attribute;
+    private final CustomAttribute attribute;
     /**
      * The current un-modified base value.
      */
@@ -23,7 +23,7 @@ public class AttributeInstance {
     /**
      * Map of active modifiers applied to this instance, indexed by their unique key.
      */
-    private final Map<Key, AttributeModifier> modifiers = new LinkedHashMap<>();
+    private final Map<Key, CustomAttributeModifier> modifiers = new LinkedHashMap<>();
 
     /**
      * Constructs a new attribute instance for an entity.
@@ -31,7 +31,7 @@ public class AttributeInstance {
      * @param attribute The attribute definition.
      * @param baseValue The initial base value.
      */
-    public AttributeInstance(Attribute attribute, double baseValue) {
+    public CustomAttributeInstance(CustomAttribute attribute, double baseValue) {
         this.attribute = attribute;
         this.baseValue = baseValue;
     }
@@ -39,9 +39,9 @@ public class AttributeInstance {
     /**
      * Retrieves the attribute definition associated with this instance.
      *
-     * @return The {@link Attribute}.
+     * @return The {@link CustomAttribute}.
      */
-    public Attribute getAttribute() {
+    public CustomAttribute getAttribute() {
         return attribute;
     }
 
@@ -66,9 +66,9 @@ public class AttributeInstance {
     /**
      * Adds a modifier to this attribute instance.
      *
-     * @param modifier The {@link AttributeModifier} to add.
+     * @param modifier The {@link CustomAttributeModifier} to add.
      */
-    public void addModifier(AttributeModifier modifier) {
+    public void addModifier(CustomAttributeModifier modifier) {
         modifiers.put(modifier.key(), modifier);
     }
 
@@ -85,18 +85,18 @@ public class AttributeInstance {
      * Retrieves a specific modifier applied to this instance.
      *
      * @param key The unique {@link Key} of the modifier.
-     * @return The {@link AttributeModifier}, or null if not found.
+     * @return The {@link CustomAttributeModifier}, or null if not found.
      */
-    public AttributeModifier getModifier(Key key) {
+    public CustomAttributeModifier getModifier(Key key) {
         return modifiers.get(key);
     }
 
     /**
      * Retrieves all active modifiers on this instance.
      *
-     * @return A collection of {@link AttributeModifier}s.
+     * @return A collection of {@link CustomAttributeModifier}s.
      */
-    public Collection<AttributeModifier> getModifiers() {
+    public Collection<CustomAttributeModifier> getModifiers() {
         return modifiers.values();
     }
 
@@ -108,7 +108,7 @@ public class AttributeInstance {
     public double getValue() {
         double value = baseValue;
 
-        for (AttributeModifier mod : modifiers.values()) {
+        for (CustomAttributeModifier mod : modifiers.values()) {
             if (mod.operation() == Operation.ADD_NUMBER) {
                 value += mod.amount();
             }
@@ -116,14 +116,14 @@ public class AttributeInstance {
 
         double addedBase = value;
 
-        for (AttributeModifier mod : modifiers.values()) {
+        for (CustomAttributeModifier mod : modifiers.values()) {
             if (mod.operation() == Operation.ADD_SCALAR) {
                 addedBase += value * mod.amount();
             }
         }
         value = addedBase;
 
-        for (AttributeModifier mod : modifiers.values()) {
+        for (CustomAttributeModifier mod : modifiers.values()) {
             if (mod.operation() == Operation.MULTIPLY_SCALAR_1) {
                 value += value * mod.amount();
             }

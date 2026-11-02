@@ -120,7 +120,7 @@ public record BukkitWorldGenAccess(World world, Random random) implements WorldG
      * @param entity Custom entity instance
      */
     @Override
-    public void addEntity(double x, double y, double z, @NotNull CustomEntity<?> entity) {
+    public void addEntity(double x, double y, double z, @NotNull CustomEntity entity) {
         Location spawnLoc = new Location(world, x, y, z);
         entity.spawn(spawnLoc, CustomEntitySpawnEvent.SpawnReason.NATURAL);
     }

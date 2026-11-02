@@ -8,6 +8,7 @@ import com.github.darksoulq.abyssallib.server.event.InventoryClickType;
 import com.github.darksoulq.abyssallib.server.event.SubscribeEvent;
 import com.github.darksoulq.abyssallib.server.event.context.item.AnvilContext;
 import com.github.darksoulq.abyssallib.server.event.context.item.UseContext;
+import com.github.darksoulq.abyssallib.server.event.custom.entity.CustomEntitySpawnEvent;
 import com.github.darksoulq.abyssallib.server.scheduler.Clock;
 import com.github.darksoulq.abyssallib.server.translation.internal.ItemPacketModifier;
 import com.github.darksoulq.abyssallib.world.entity.CustomEntity;
@@ -160,11 +161,11 @@ public class ItemEvents {
             }
             if (item.hasData(EntitySpawner.TYPE)) {
                 EntitySpawner spawner = item.getData(EntitySpawner.TYPE);
-                CustomEntity<?> entity =
+                CustomEntity entity =
                     com.github.darksoulq.abyssallib.server.registry.Registries.ENTITIES.get(spawner.getValue().toString());
                 if (entity == null) return;
                 Location loc = block.getLocation().clone().add(0, 1, 0);
-                entity.clone().spawn(loc);
+                entity.spawn(loc, CustomEntitySpawnEvent.SpawnReason.ITEM);
             }
         }
         if (event.getAction() == Action.LEFT_CLICK_AIR || event.getAction() == Action.RIGHT_CLICK_AIR) {

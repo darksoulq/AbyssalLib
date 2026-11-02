@@ -11,6 +11,7 @@ public final class Events {
         AbyssalLib.EVENT_BUS = new EventBus(plugin);
 
         AbyssalLib.EVENT_BUS.register(new ChatInputHandler());
+        AbyssalLib.EVENT_BUS.register(new AttributeEvents());
         AbyssalLib.EVENT_BUS.register(new PlayerEvents());
         AbyssalLib.EVENT_BUS.register(new EntityEvents());
         AbyssalLib.EVENT_BUS.register(new BlockEvents());

@@ -836,7 +836,7 @@ public class ExtraCodecs {
         }
     }
 
-    public static final Codec<SavedEntity> SAVED_ENTITY = new Codec<>() {
+    public static final Codec<SavedEntity> SAVED_ENTITY = new Codec<SavedEntity>() {
         @Override
         public <D> DataResult<SavedEntity> decode(DynamicOps<D> ops, D input) {
             return ops.getMap(input)
@@ -847,15 +847,15 @@ public class ExtraCodecs {
                     if (idNode == null) return DataResult.error(DataError.missingField("id"));
 
                     return Codecs.STRING.decode(ops, idNode).prependPath("id").flatMap(idStr -> {
-                        Either<EntityType, CustomEntity<? extends LivingEntity>> type;
+                        Either<EntityType, CustomEntity> type;
                         if (idStr.startsWith("minecraft:")) {
                             try {
-                                type = Either.left(EntityType.valueOf(idStr.substring(10).toUpperCase()));
+                                type = Either.left(EntityType.valueOf(idStr.substring(10).toUpperCase(Locale.ROOT)));
                             } catch (IllegalArgumentException e) {
                                 return DataResult.error(DataError.custom("Unknown vanilla entity type context: " + idStr));
                             }
                         } else {
-                            CustomEntity<?> custom = Registries.ENTITIES.get(idStr);
+                            CustomEntity custom = Registries.ENTITIES.get(idStr);
                             if (custom == null)
                                 return DataResult.error(DataError.custom("Unknown custom entity identity string: " + idStr));
                             type = Either.right(custom);

@@ -139,6 +139,11 @@ public class SkinCache {
         CACHE.remove(uuid);
     }
 
+    public static void delete(UUID uuid) {
+        unloadMemory(uuid);
+        new File(DIRECTORY, uuid.toString()).delete();
+    }
+
     private static class CachedSkin {
         final long timestamp;
         final String value;

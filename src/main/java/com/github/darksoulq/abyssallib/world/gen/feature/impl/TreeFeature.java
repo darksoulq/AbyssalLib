@@ -231,7 +231,7 @@ public class TreeFeature extends Feature<TreeFeature.Config> {
          * @param entity The custom entity.
          */
         @Override
-        public void addEntity(double x, double y, double z, @NotNull CustomEntity<?> entity) {
+        public void addEntity(double x, double y, double z, @NotNull CustomEntity entity) {
             delegate.addEntity(x, y, z, entity);
         }
 

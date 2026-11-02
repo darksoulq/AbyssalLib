@@ -1,7 +1,7 @@
 package com.github.darksoulq.abyssallib.server.event.custom.entity;
 
-import com.github.darksoulq.abyssallib.world.data.attribute.Attribute;
-import com.github.darksoulq.abyssallib.world.data.attribute.AttributeModifier;
+import com.github.darksoulq.abyssallib.world.data.attribute.CustomAttribute;
+import com.github.darksoulq.abyssallib.world.data.attribute.CustomAttributeModifier;
 import org.bukkit.entity.Entity;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
@@ -28,12 +28,12 @@ public class EntityAttributeModifierRemoveEvent extends Event implements Cancell
     /**
      * The attribute that the modifier is currently attached to.
      */
-    private final Attribute attribute;
+    private final CustomAttribute attribute;
 
     /**
      * The specific modifier object that is slated for removal.
      */
-    private final AttributeModifier modifier;
+    private final CustomAttributeModifier modifier;
 
     /**
      * The current cancellation state of this event.
@@ -44,10 +44,10 @@ public class EntityAttributeModifierRemoveEvent extends Event implements Cancell
      * Constructs a new EntityAttributeModifierRemoveEvent.
      *
      * @param entity    The {@link Entity} losing the modifier.
-     * @param attribute The {@link Attribute} instance being updated.
-     * @param modifier  The {@link AttributeModifier} instance that was found and is being removed.
+     * @param attribute The {@link CustomAttribute} instance being updated.
+     * @param modifier  The {@link CustomAttributeModifier} instance that was found and is being removed.
      */
-    public EntityAttributeModifierRemoveEvent(@NotNull Entity entity, @NotNull Attribute attribute, @NotNull AttributeModifier modifier) {
+    public EntityAttributeModifierRemoveEvent(@NotNull Entity entity, @NotNull CustomAttribute attribute, @NotNull CustomAttributeModifier modifier) {
         this.entity = entity;
         this.attribute = attribute;
         this.modifier = modifier;
@@ -65,18 +65,18 @@ public class EntityAttributeModifierRemoveEvent extends Event implements Cancell
     /**
      * Retrieves the specific attribute that the modifier is currently influencing.
      *
-     * @return The {@link Attribute} definition.
+     * @return The {@link CustomAttribute} definition.
      */
-    public @NotNull Attribute getAttribute() {
+    public @NotNull CustomAttribute getAttribute() {
         return attribute;
     }
 
     /**
      * Retrieves the modifier instance that is being removed.
      *
-     * @return The {@link AttributeModifier} instance.
+     * @return The {@link CustomAttributeModifier} instance.
      */
-    public @NotNull AttributeModifier getModifier() {
+    public @NotNull CustomAttributeModifier getModifier() {
         return modifier;
     }
 

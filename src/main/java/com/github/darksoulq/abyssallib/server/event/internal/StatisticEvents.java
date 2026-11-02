@@ -29,7 +29,7 @@ public class StatisticEvents {
     @SubscribeEvent(priority = EventPriority.MONITOR)
     public void onEntityDeath(EntityDeathEvent e) {
         if (e.getEntity().getKiller() != null) {
-            CustomEntity<?> custom = CustomEntity.resolve(e.getEntity());
+            CustomEntity custom = CustomEntity.resolve(e.getEntity());
             Key entityId = custom == null ? e.getEntity().getType().key() : custom.getId();
             PlayerStatistics.of(e.getEntity().getKiller()).increment(Statistics.ENTITIES_KILLED.get(entityId), 1);
         }

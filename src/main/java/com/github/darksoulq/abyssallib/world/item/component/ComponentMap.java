@@ -35,17 +35,17 @@ public class ComponentMap {
     /**
      * The internal storage mapping component types to their active instances.
      */
-    private final Map<DataComponentType<?>, DataComponent<?>> components = new HashMap<>();
+    private final Map<DataComponentType<?>, DataComponent<?> > components = new HashMap<>();
 
     /**
      * Pending additions, modifications, or removals (where value is null).
      */
-    private final Map<DataComponentType<?>, DataComponent<?>> changes = new HashMap<>();
+    private final Map<DataComponentType<?>, DataComponent<?> > changes = new HashMap<>();
 
     /**
      * A set tracking which component types have already been lazily loaded.
      */
-    private final Set<DataComponentType<?>> loadedTypes = new HashSet<>();
+    private final Set<DataComponentType<?> > loadedTypes = new HashSet<>();
 
     /**
      * Flag indicating whether all components have been fully loaded into memory.
@@ -60,7 +60,7 @@ public class ComponentMap {
     /**
      * The custom entity instance associated with this map, or null if assigned to an item.
      */
-    private final CustomEntity<? extends LivingEntity> entity;
+    private final LivingEntity entity;
 
     /**
      * Constructs a ComponentMap by wrapping a Bukkit ItemStack.
@@ -85,9 +85,9 @@ public class ComponentMap {
     /**
      * Constructs a ComponentMap for a specific custom Entity.
      *
-     * @param entity The {@link CustomEntity} instance.
+     * @param entity The {@link LivingEntity} instance.
      */
-    public ComponentMap(CustomEntity<? extends LivingEntity> entity) {
+    public ComponentMap(LivingEntity entity) {
         this.item = null;
         this.entity = entity;
     }
@@ -139,7 +139,7 @@ public class ComponentMap {
      * Loads all custom components from the associated entity.
      */
     public void loadEntity() {
-        loadAllCustomComponents(entity.getCTag());
+        loadAllCustomComponents(CustomEntity.getCTag(entity));
         isFullyLoaded = true;
     }
 
@@ -169,7 +169,7 @@ public class ComponentMap {
             }
             loadCustomComponent(type, item.getCTag());
         } else if (entity != null) {
-            loadCustomComponent(type, entity.getCTag());
+            loadCustomComponent(type, CustomEntity.getCTag(entity));
         }
     }
 
@@ -336,7 +336,7 @@ public class ComponentMap {
     public void applyData() {
         if (changes.isEmpty()) return;
 
-        CTag root = item != null ? item.getCTag() : entity.getCTag();
+        CTag root = item != null ? item.getCTag() : CustomEntity.getCTag(entity);
         CompoundTag rootTag = root.toVanilla();
 
         CompoundTag customTag = rootTag.asCompound()
@@ -345,7 +345,7 @@ public class ComponentMap {
 
         boolean nbtModified = false;
 
-        for (Map.Entry<DataComponentType<?>, DataComponent<?>> entry : changes.entrySet()) {
+        for (Map.Entry<DataComponentType<?>, DataComponent<?> > entry : changes.entrySet()) {
             DataComponentType<?> type = entry.getKey();
             DataComponent<?> comp = entry.getValue();
 
@@ -384,7 +384,7 @@ public class ComponentMap {
             }
 
             if (item != null) item.setCTag(root);
-            if (entity != null) entity.setCTag(root);
+            if (entity != null) CustomEntity.setCTag(entity, root);
         }
     }
 
@@ -393,10 +393,10 @@ public class ComponentMap {
      *
      * @return all components in this map
      */
-    public List<DataComponent<?>> getAllComponents() {
+    public List<DataComponent<?> > getAllComponents() {
         load();
-        Map<DataComponentType<?>, DataComponent<?>> effective = new HashMap<>(components);
-        for (Map.Entry<DataComponentType<?>, DataComponent<?>> entry : changes.entrySet()) {
+        Map<DataComponentType<?>, DataComponent<?> > effective = new HashMap<>(components);
+        for (Map.Entry<DataComponentType<?>, DataComponent<?> > entry : changes.entrySet()) {
             if (entry.getValue() == null) {
                 effective.remove(entry.getKey());
             } else {
@@ -417,7 +417,7 @@ public class ComponentMap {
      */
     public static <T, D> D encodeComponent(DataComponent<T> component, DynamicOps<D> ops) {
         @SuppressWarnings("unchecked")
-        DataComponentType<DataComponent<T>> type = (DataComponentType<DataComponent<T>>) component.getType();
+        DataComponentType<DataComponent<T> > type = (DataComponentType<DataComponent<T> >) component.getType();
         DataResult<D> result = type.codec().encode(ops, component);
         if (result.isError()) {
             throw new RuntimeException("Serialization failure: " + result.error().get());

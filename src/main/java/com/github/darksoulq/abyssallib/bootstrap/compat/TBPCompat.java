@@ -1,16 +1,14 @@
-package com.github.darksoulq.abyssallib.bootstrap;
+package com.github.darksoulq.abyssallib.bootstrap.compat;
 
 import com.github.darksoulq.abyssallib.AbyssalLib;
-import com.github.darksoulq.abyssallib.bootstrap.compat.BrewingPlaceholderProvider;
-import com.github.darksoulq.abyssallib.bootstrap.compat.BrewingProjectProvider;
 import com.github.darksoulq.abyssallib.server.scheduler.Clock;
 import dev.jsinco.brewery.bukkit.api.TheBrewingProjectApi;
 import dev.jsinco.brewery.bukkit.api.integration.IntegrationTypes;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.RegisteredServiceProvider;
 
-public final class Compatibilities {
-    public static void brewery() {
+public final class TBPCompat {
+    public static void enabke() {
         RegisteredServiceProvider<TheBrewingProjectApi> tbpProvider = Bukkit.getServicesManager().getRegistration(TheBrewingProjectApi.class);
         if (tbpProvider != null) {
             BrewingProjectProvider integration = new BrewingProjectProvider();
@@ -23,6 +21,5 @@ public final class Compatibilities {
             tbp.getIntegrationManager().register(IntegrationTypes.ITEM, integration);
             tbp.getIntegrationManager().register(IntegrationTypes.PLACEHOLDER, placeholderProvider);
         }
-
     }
 }

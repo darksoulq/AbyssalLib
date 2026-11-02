@@ -10,7 +10,7 @@ import com.github.darksoulq.abyssallib.world.advancement.criterion.CriterionType
 import com.github.darksoulq.abyssallib.world.advancement.reward.RewardType;
 import com.github.darksoulq.abyssallib.world.block.BlockPredicate;
 import com.github.darksoulq.abyssallib.world.block.CustomBlock;
-import com.github.darksoulq.abyssallib.world.data.attribute.Attribute;
+import com.github.darksoulq.abyssallib.world.data.attribute.CustomAttribute;
 import com.github.darksoulq.abyssallib.world.data.loot.LootConditionType;
 import com.github.darksoulq.abyssallib.world.data.loot.LootFunctionType;
 import com.github.darksoulq.abyssallib.world.data.loot.LootTable;
@@ -35,14 +35,13 @@ import com.github.darksoulq.abyssallib.world.recipe.CustomRecipe;
 import com.github.darksoulq.abyssallib.world.recipe.RecipeType;
 import com.github.darksoulq.abyssallib.world.structure.Structure;
 import com.github.darksoulq.abyssallib.world.structure.processor.StructureProcessorType;
-import org.bukkit.entity.LivingEntity;
 
 public class Registries {
     public static final Registry<EnergyUnit> ENERGY_UNITS = new Registry<>();
     public static final Registry<EnergyNodeType<?>> ENERGY_NODE_TYPES = new Registry<>();
 
     public static final Registry<DataComponentType<?>> DATA_COMPONENT_TYPES = new Registry<>();
-    public static final Registry<Attribute> ATTRIBUTES = new Registry<>();
+    public static final Registry<CustomAttribute> ATTRIBUTES = new Registry<>();
     public static final Registry<StatisticType> STATISTIC_TYPES = new Registry<>();
     public static final Registry<StatisticFormatter> STATISTIC_FORMATTERS = new Registry<>();
 
@@ -53,7 +52,7 @@ public class Registries {
     public static final Registry<Item> ITEMS = new Registry<>();
     public static final Registry<ItemCategory> ITEM_CATEGORIES = new Registry<>();
     public static final Registry<CustomBlock> BLOCKS = new Registry<>();
-    public static final Registry<CustomEntity<? extends LivingEntity>> ENTITIES = new Registry<>();
+    public static final Registry<CustomEntity> ENTITIES = new Registry<>();
 
     public static final Registry<Structure> STRUCTURES = new Registry<>();
     public static final Registry<StructureProcessorType<?>> PROCESSOR_TYPES = new Registry<>();

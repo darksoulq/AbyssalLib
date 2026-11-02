@@ -1,10 +1,12 @@
 package com.github.darksoulq.abyssallib.server.command.internal;
 
+import com.github.darksoulq.abyssallib.AbyssalLib;
 import com.github.darksoulq.abyssallib.common.util.Try;
 import com.github.darksoulq.abyssallib.server.command.BaseCommand;
 import com.github.darksoulq.abyssallib.server.command.CommandResult;
 import com.github.darksoulq.abyssallib.server.command.DefaultConditions;
 import com.github.darksoulq.abyssallib.server.permission.internal.PluginPermissions;
+import com.github.darksoulq.abyssallib.server.registry.Registries;
 import com.github.darksoulq.abyssallib.world.data.attribute.EntityAttributes;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
@@ -40,11 +42,11 @@ public class AttributeCommand extends BaseCommand {
         Try.of(() -> selector.resolve(ctx.getSource()))
             .onSuccess(entities -> {
                 if (!entities.isEmpty()) {
-                    EntityAttributes data = EntityAttributes.of(entities.getFirst());
-                    data.load();
-                    Map<String, String> attribMap = data.getAllAttributes();
-                    if (attribMap.containsKey(key.toString())) {
-                        CommandUtil.reply(ctx, key + " base value is " + attribMap.get(key.toString()));
+                    EntityAttributes data = EntityAttributes.of(entities.getFirst().getUniqueId());
+                    Map<String, Double> attribMap = data.getAllAttributes();
+                    AbyssalLib.LOGGER.info(attribMap.toString());
+                    if (attribMap.containsKey(key.asString())) {
+                        CommandUtil.reply(ctx, key.asString() + " base value is " + attribMap.get(key.asString()));
                     } else {
                         CommandUtil.reply(ctx, "<red>Entity does not have this attribute</red>");
                     }
@@ -62,8 +64,7 @@ public class AttributeCommand extends BaseCommand {
         return Try.of(() -> selector.resolve(ctx.getSource()))
             .map(entities -> {
                 if (!entities.isEmpty()) {
-                    EntityAttributes data = EntityAttributes.of(entities.getFirst());
-                    data.load();
+                    EntityAttributes data = EntityAttributes.of(entities.getFirst().getUniqueId());
                     data.getAllAttributes().keySet().forEach(builder::suggest);
                 }
                 return builder.buildFuture();

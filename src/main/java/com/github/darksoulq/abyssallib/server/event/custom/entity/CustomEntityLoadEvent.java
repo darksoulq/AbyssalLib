@@ -6,47 +6,25 @@ import org.bukkit.event.Event;
 import org.bukkit.event.HandlerList;
 import org.jetbrains.annotations.NotNull;
 
-/**
- * Custom event triggered when a custom {@link CustomEntity} is loaded into the world.
- * <p>
- * This event is fired after the entity has been deserialized and registered.
- * </p>
- */
 public class CustomEntityLoadEvent extends Event {
 
-    /**
-     * Handler list for Bukkit's internal event system.
-     */
     private static final HandlerList handlers = new HandlerList();
+    private final CustomEntity customEntity;
+    private final LivingEntity livingEntity;
 
-    /**
-     * The custom entity that was loaded.
-     */
-    private final CustomEntity<? extends LivingEntity> entity;
-
-    /**
-     * Constructs a new {@code EntityLoadEvent}.
-     *
-     * @param entity The custom entity that was loaded into the world.
-     */
-    public CustomEntityLoadEvent(@NotNull CustomEntity<? extends LivingEntity> entity) {
-        this.entity = entity;
+    public CustomEntityLoadEvent(@NotNull CustomEntity customEntity, @NotNull LivingEntity livingEntity) {
+        this.customEntity = customEntity;
+        this.livingEntity = livingEntity;
     }
 
-    /**
-     * Gets the custom entity that was loaded.
-     *
-     * @return The loaded entity.
-     */
-    public @NotNull CustomEntity<? extends LivingEntity> getEntity() {
-        return entity;
+    public @NotNull CustomEntity getCustomEntity() {
+        return customEntity;
     }
 
-    /**
-     * Gets the list of handlers for this event.
-     *
-     * @return The handler list.
-     */
+    public @NotNull LivingEntity getLivingEntity() {
+        return livingEntity;
+    }
+
     @Override
     public @NotNull HandlerList getHandlers() {
         return handlers;

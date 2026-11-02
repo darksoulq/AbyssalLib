@@ -9,6 +9,7 @@ import net.kyori.adventure.key.Key;
 import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.ApiStatus;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -27,7 +28,7 @@ public class EntityPredicateLoader {
     /**
      * The root directory where custom entity predicate YAML files are stored.
      */
-    private static final Path PREDICATES_FOLDER = new java.io.File(AbyssalLib.getInstance().getDataFolder(), "predicates/entity").toPath();
+    private static final Path PREDICATES_FOLDER = new File(AbyssalLib.getInstance().getDataFolder(), "predicates/entity").toPath();
 
     /**
      * Scans the predicates directory and loads all valid YAML configurations into the registry.

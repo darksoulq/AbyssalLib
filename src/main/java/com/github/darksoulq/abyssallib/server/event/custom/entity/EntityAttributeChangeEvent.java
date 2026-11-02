@@ -1,6 +1,6 @@
 package com.github.darksoulq.abyssallib.server.event.custom.entity;
 
-import com.github.darksoulq.abyssallib.world.data.attribute.Attribute;
+import com.github.darksoulq.abyssallib.world.data.attribute.CustomAttribute;
 import org.bukkit.entity.Entity;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
@@ -27,7 +27,7 @@ public class EntityAttributeChangeEvent extends Event implements Cancellable {
     /**
      * The attribute definition involved in this change.
      */
-    private final Attribute attribute;
+    private final CustomAttribute attribute;
 
     /**
      * The original base value before the change.
@@ -48,11 +48,11 @@ public class EntityAttributeChangeEvent extends Event implements Cancellable {
      * Constructs a new EntityAttributeChangeEvent.
      *
      * @param entity    The {@link Entity} instance whose attribute is changing.
-     * @param attribute The {@link Attribute} definition being updated.
+     * @param attribute The {@link CustomAttribute} definition being updated.
      * @param oldValue  The previous base value.
      * @param newValue  The proposed new base value.
      */
-    public EntityAttributeChangeEvent(@NotNull Entity entity, @NotNull Attribute attribute, double oldValue, double newValue) {
+    public EntityAttributeChangeEvent(@NotNull Entity entity, @NotNull CustomAttribute attribute, double oldValue, double newValue) {
         this.entity = entity;
         this.attribute = attribute;
         this.oldValue = oldValue;
@@ -71,9 +71,9 @@ public class EntityAttributeChangeEvent extends Event implements Cancellable {
     /**
      * Retrieves the specific attribute that is being modified.
      *
-     * @return The {@link Attribute} definition.
+     * @return The {@link CustomAttribute} definition.
      */
-    public @NotNull Attribute getAttribute() {
+    public @NotNull CustomAttribute getAttribute() {
         return attribute;
     }
 

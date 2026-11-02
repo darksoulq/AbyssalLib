@@ -67,3 +67,8 @@ brewery:
   group: dev.jsinco.brewery
   name: thebrewingproject-bukkit
   version: 3.1.4
+
+fmm:
+  group: com.magmaguy
+  name: FreeMinecraftModels
+  version: 2.14.0

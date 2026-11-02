@@ -1,6 +1,8 @@
 package com.github.darksoulq.abyssallib;
 
 import com.github.darksoulq.abyssallib.bootstrap.*;
+import com.github.darksoulq.abyssallib.bootstrap.compat.FMMCompat;
+import com.github.darksoulq.abyssallib.bootstrap.compat.TBPCompat;
 import com.github.darksoulq.abyssallib.common.config.internal.PluginConfig;
 import com.github.darksoulq.abyssallib.server.event.EventBus;
 import com.github.darksoulq.abyssallib.server.permission.PermissionManager;
@@ -55,7 +57,8 @@ public final class AbyssalLib extends JavaPlugin {
         Events.init(this);
         Services.init();
         PackSetup.init(this);
-        Integrations.when("TheBrewingProject", (ignored) -> Compatibilities.brewery());
+        Integrations.when("TheBrewingProject", (ignored) -> TBPCompat.enabke());
+        Integrations.when("FreeMinecraftModels", (ignored) -> FMMCompat.enable());
 
         if (CONFIG.metrics.get()) {
             Metrics metricsImpl = metrics.create(this);

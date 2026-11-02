@@ -12,6 +12,9 @@ import com.github.darksoulq.abyssallib.server.placeholder.expression.AbstractLis
 import com.github.darksoulq.abyssallib.server.placeholder.expression.AbstractStringPlaceholder;
 import com.github.darksoulq.abyssallib.server.registry.DeferredRegistry;
 import com.github.darksoulq.abyssallib.server.registry.Registries;
+import com.github.darksoulq.abyssallib.world.data.attribute.CustomAttribute;
+import com.github.darksoulq.abyssallib.world.data.attribute.CustomAttributeInstance;
+import com.github.darksoulq.abyssallib.world.data.attribute.CustomAttributeModifier;
 import com.github.darksoulq.abyssallib.world.data.attribute.EntityAttributes;
 import com.github.darksoulq.abyssallib.world.data.statistic.PlayerStatistics;
 import com.github.darksoulq.abyssallib.world.data.statistic.Statistic;
@@ -381,7 +384,7 @@ public class Placeholders {
             String attrId = context.getRaw(0, "");
             String type = context.getRaw(1, "value").toLowerCase(Locale.ROOT);
 
-            com.github.darksoulq.abyssallib.world.data.attribute.Attribute attribute =
+            CustomAttribute attribute =
                 com.github.darksoulq.abyssallib.server.registry.Registries.ATTRIBUTES.get(attrId);
 
             if (attribute == null) return PlaceholderResult.empty();
@@ -396,8 +399,8 @@ public class Placeholders {
                     if (modKeyStr.isEmpty()) yield PlaceholderResult.empty();
 
                     Key modKey = Key.key(modKeyStr);
-                    com.github.darksoulq.abyssallib.world.data.attribute.AttributeInstance instance = attributes.getInstance(attribute);
-                    com.github.darksoulq.abyssallib.world.data.attribute.AttributeModifier mod = instance.getModifier(modKey);
+                    CustomAttributeInstance instance = attributes.getInstance(attribute);
+                    CustomAttributeModifier mod = instance.getModifier(modKey);
 
                     yield mod != null ? PlaceholderResult.success(mod.amount()) : PlaceholderResult.empty();
                 }

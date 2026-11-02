@@ -12,7 +12,6 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 
 import java.util.Collections;
-import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -31,7 +30,7 @@ public class SavedEntity {
      *
      * <p>This may either be a vanilla {@link EntityType} or a {@link CustomEntity}.</p>
      */
-    private final Either<EntityType, CustomEntity<? extends LivingEntity>> type;
+    private final Either<EntityType, CustomEntity> type;
 
     /**
      * Raw serialized entity data.
@@ -51,7 +50,7 @@ public class SavedEntity {
      * @param ops     the dynamic operations instance
      * @param <D>     the encoded data type
      */
-    public <D> SavedEntity(Either<EntityType, CustomEntity<? extends LivingEntity>> type, D rawData, DynamicOps<D> ops) {
+    public <D> SavedEntity(Either<EntityType, CustomEntity> type, D rawData, DynamicOps<D> ops) {
         this.type = type;
         this.rawData = rawData;
         this.ops = ops;
@@ -69,7 +68,7 @@ public class SavedEntity {
      * @return a new saved entity instance
      */
     public static <D> SavedEntity create(Entity entity, DynamicOps<D> ops) {
-        CustomEntity<?> custom = CustomEntity.resolve(entity);
+        CustomEntity custom = CustomEntity.resolve(entity);
 
         DataResult<Map<D, D>> saveRes = EntityAdapter.save(ops, entity);
         if (saveRes.isError()) {
@@ -94,7 +93,7 @@ public class SavedEntity {
             }
             return new SavedEntity(Either.right(custom), ops.createMap(map), ops);
         } else {
-            DataResult<D> idRes = Codecs.STRING.encode(ops, "minecraft:" + entity.getType().name().toLowerCase(Locale.ROOT));
+            DataResult<D> idRes = Codecs.STRING.encode(ops, "minecraft:" + entity.getType().name().toLowerCase(java.util.Locale.ROOT));
             if (idRes.isError()) {
                 AbyssalLib.LOGGER.severe("Failed to serialize vanilla entity ID: " + idRes.error().get());
             } else {
@@ -112,7 +111,7 @@ public class SavedEntity {
      *
      * @return the {@link Either} containing either a vanilla type or custom entity
      */
-    public Either<EntityType, CustomEntity<? extends LivingEntity>> getType() {
+    public Either<EntityType, CustomEntity> getType() {
         return type;
     }
 
@@ -144,9 +143,8 @@ public class SavedEntity {
      */
     public Entity spawn(Location loc, CustomEntitySpawnEvent.SpawnReason reason) {
         if (type.right().isPresent()) {
-            CustomEntity<?> custom = type.right().get().clone();
-            custom.spawn(loc, reason);
-            Entity entity = custom.getBaseEntity().orElse(null);
+            CustomEntity custom = type.right().get();
+            LivingEntity entity = custom.spawn(loc, reason);
             if (entity != null) applyData(entity);
             return entity;
         } else {
@@ -165,14 +163,14 @@ public class SavedEntity {
      */
     public Entity spawn(WorldGenAccess level, Location loc) {
         if (type.right().isPresent()) {
-            CustomEntity<?> custom = type.right().get().clone();
+            CustomEntity custom = type.right().get();
             level.addEntity(loc.getX(), loc.getY(), loc.getZ(), custom);
-            Entity entity = custom.getBaseEntity().orElse(null);
+            Entity entity = loc.getWorld().getNearbyEntities(loc, 1.0, 1.0, 1.0, e -> CustomEntity.resolve(e) == custom).stream().findFirst().orElse(null);
             if (entity != null) applyData(entity);
             return entity;
         } else {
             Entity entity = level.addEntity(loc.getX(), loc.getY(), loc.getZ(), type.left().get());
-            applyData(entity);
+            if (entity != null) applyData(entity);
             return entity;
         }
     }
@@ -192,11 +190,10 @@ public class SavedEntity {
      * @param entity the target entity
      * @param reason the spawn reason
      */
-    @SuppressWarnings("unchecked")
     public void spawn(Entity entity, CustomEntitySpawnEvent.SpawnReason reason) {
         if (type.right().isPresent() && entity instanceof LivingEntity living) {
-            CustomEntity<LivingEntity> custom = (CustomEntity<LivingEntity>) type.right().get().clone();
-            custom.spawn(living, reason);
+            CustomEntity custom = type.right().get();
+            custom.spawnFromInstance(living);
         }
         applyData(entity);
     }
@@ -208,7 +205,7 @@ public class SavedEntity {
      */
     public void spawnFromInstance(Entity nativeEntity) {
         if (type.right().isPresent()) {
-            CustomEntity<?> custom = type.right().get().clone();
+            CustomEntity custom = type.right().get();
             custom.spawnFromInstance(nativeEntity);
         }
         applyData(nativeEntity);

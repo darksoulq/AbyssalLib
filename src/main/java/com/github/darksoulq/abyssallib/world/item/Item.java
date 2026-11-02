@@ -21,9 +21,13 @@ import io.papermc.paper.datacomponent.item.ItemLore;
 import io.papermc.paper.datacomponent.item.TooltipDisplay;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.component.CustomData;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
+import org.bukkit.craftbukkit.inventory.CraftItemStack;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -435,7 +439,7 @@ public class Item implements Cloneable {
      * @return A {@link CTag} instance for accessing persistent data.
      */
     public CTag getCTag() {
-        return CTag.getCTag(stack);
+        return getCTag(stack);
     }
 
     /**
@@ -444,7 +448,48 @@ public class Item implements Cloneable {
      * @param container The {@link CTag} data to apply to the item's persistent data container.
      */
     public void setCTag(CTag container) {
-        CTag.setCTag(container, stack);
+        setCTag(container, stack);
+    }
+
+    public static CTag getCTag(ItemStack stack) {
+        net.minecraft.world.item.ItemStack nms = CraftItemStack.asNMSCopy(stack);
+        CustomData dta = nms.get(DataComponents.CUSTOM_DATA);
+        if (dta == null) dta = CustomData.EMPTY;
+
+        CompoundTag tag = dta.copyTag();
+        Optional<CompoundTag> customData = tag.getCompound("CustomData");
+
+        if (customData.isPresent()) {
+            return new CTag(customData.get());
+        } else {
+            CompoundTag custom = new CompoundTag();
+            tag.put("CustomData", custom);
+            return new CTag(custom);
+        }
+    }
+
+    public static void setCTag(CTag container, ItemStack stack) {
+        net.minecraft.world.item.ItemStack nms = CraftItemStack.asNMSCopy(stack);
+        net.minecraft.world.item.component.CustomData data = nms.get(DataComponents.CUSTOM_DATA);
+        if (data == null) data = net.minecraft.world.item.component.CustomData.EMPTY;
+
+        CompoundTag tag = data.copyTag();
+        CompoundTag vanillaContainer = container.toVanilla();
+
+        if (vanillaContainer.isEmpty()) {
+            tag.remove("CustomData");
+        } else {
+            tag.put("CustomData", vanillaContainer);
+        }
+
+        if (tag.isEmpty()) {
+            nms.remove(DataComponents.CUSTOM_DATA);
+        } else {
+            nms.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        }
+
+        ItemStack updated = CraftItemStack.asBukkitCopy(nms);
+        stack.setItemMeta(updated.getItemMeta());
     }
 
     /**

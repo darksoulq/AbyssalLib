@@ -110,7 +110,7 @@ public interface WorldGenAccess {
      * @param z      The absolute Z coordinate (double precision)
      * @param entity The custom entity template
      */
-    void addEntity(double x, double y, double z, @NotNull CustomEntity<?> entity);
+    void addEntity(double x, double y, double z, @NotNull CustomEntity entity);
 
     /**
      * Spawns a {@link SavedEntity} at the given coordinates.

@@ -9,7 +9,7 @@ public class EntityModifier implements DeferredRegistryModifier {
 
     @Override
     public void onRegister(String id, Object value) {
-        if (value instanceof CustomEntity<?>) {
+        if (value instanceof CustomEntity) {
             Registries.ENTITY_PREDICATES.register(id, EntityPredicate.builder()
                 .id(Key.key(id))
                 .build());
@@ -18,7 +18,7 @@ public class EntityModifier implements DeferredRegistryModifier {
 
     @Override
     public void onUnload(String id, Object value) {
-        if (value instanceof CustomEntity<?>) {
+        if (value instanceof CustomEntity) {
             Registries.ENTITY_PREDICATES.remove(id);
         }
     }

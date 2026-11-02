@@ -10,7 +10,7 @@ import org.bukkit.attribute.AttributeModifier.Operation;
  * @param amount    The numeric value to apply as a modifier.
  * @param operation The arithmetic operation logic to apply to the base value.
  */
-public record AttributeModifier(Key key, double amount, Operation operation) {
+public record CustomAttributeModifier(Key key, double amount, Operation operation) {
     /**
      * Constructs a new attribute modifier.
      *
@@ -18,8 +18,7 @@ public record AttributeModifier(Key key, double amount, Operation operation) {
      * @param amount    The numeric value to apply.
      * @param operation The {@link Operation} defining how the value interacts with the base.
      */
-    public AttributeModifier {
-    }
+    public CustomAttributeModifier {}
 
     /**
      * Retrieves the unique identifier of this modifier.

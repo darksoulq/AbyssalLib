@@ -3,21 +3,24 @@ package com.github.darksoulq.abyssallib.world.entity;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.darksoulq.abyssallib.common.serialization.*;
+import com.github.darksoulq.abyssallib.common.serialization.internal.entity.EntityAdapter;
+import com.github.darksoulq.abyssallib.common.serialization.ops.YamlOps;
 import com.github.darksoulq.abyssallib.common.util.Condition;
 import com.github.darksoulq.abyssallib.server.registry.Registries;
 import net.kyori.adventure.key.Key;
+import org.bukkit.entity.Entity;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.*;
 import java.util.function.Predicate;
 
 /**
- * A predicate used to evaluate and filter {@link SavedEntity} instances based on their identity
+ * A predicate used to evaluate and filter {@link Entity} instances based on their identity
  * and raw serialized data. This class allows for complex conditional checks against an entity's
  * JSON-like data structure, identity keys, and nested predicate logic.
  */
 @ApiStatus.Experimental
-public class EntityPredicate implements Predicate<SavedEntity> {
+public class EntityPredicate implements Predicate<Entity> {
 
     /**
      * A shared ObjectMapper instance for translating raw data into Jackson JsonNodes.
@@ -34,13 +37,13 @@ public class EntityPredicate implements Predicate<SavedEntity> {
          * Decodes a JSON map entry from a serialized format.
          *
          * @param <D>
-         * The dynamic data type.
+         *          The dynamic data type.
          * @param ops
-         * The dynamic operations logic provider.
+         *          The dynamic operations logic provider.
          * @param input
-         * The raw serialized input data.
+         *          The raw serialized input data.
          * @return
-         * The decoded map entry containing a String key and a {@link JsonNode} value.
+         *          The decoded map entry containing a String key and a {@link JsonNode} value.
          */
         @Override
         public <D> DataResult<Map.Entry<String, JsonNode>> decode(DynamicOps<D> ops, D input) {
@@ -61,13 +64,13 @@ public class EntityPredicate implements Predicate<SavedEntity> {
          * Encodes a JSON map entry into a serialized format.
          *
          * @param <D>
-         * The dynamic data type.
+         *          The dynamic data type.
          * @param ops
-         * The dynamic operations logic provider.
+         *          The dynamic operations logic provider.
          * @param value
-         * The map entry to serialize.
+         *          The map entry to serialize.
          * @return
-         * The encoded data map.
+         *          The encoded data map.
          */
         @Override
         public <D> DataResult<D> encode(DynamicOps<D> ops, Map.Entry<String, JsonNode> value) {
@@ -85,17 +88,16 @@ public class EntityPredicate implements Predicate<SavedEntity> {
          * Recursively encodes a Jackson JsonNode into the target dynamic data format.
          *
          * @param <D>
-         * The dynamic data type.
+         *          The dynamic data type.
          * @param ops
-         * The dynamic operations logic provider.
+         *          The dynamic operations logic provider.
          * @param node
-         * The {@link JsonNode} to encode.
+         *          The {@link JsonNode} to encode.
          * @return
-         * The encoded dynamic data object.
+         *          The encoded dynamic data object.
          * @throws Exception
-         * If a nested node fails to serialize.
+         *          If a nested node fails to serialize.
          */
-        @SuppressWarnings("unchecked")
         private <D> D encodeNode(DynamicOps<D> ops, JsonNode node) throws Exception {
             if (node.isObject()) {
                 Map<D, D> map = new HashMap<>();
@@ -150,7 +152,7 @@ public class EntityPredicate implements Predicate<SavedEntity> {
             return DataResult.success(registered);
         },
         pred -> {
-            if (Registries.ENTITY_PREDICATES != null && Registries.ENTITY_PREDICATES.getAll().containsValue(pred)) {
+            if (Registries.ENTITY_PREDICATES.getAll().containsValue(pred)) {
                 String id = Registries.ENTITY_PREDICATES.getId(pred);
                 if (id != null) return DataResult.success(id);
             }
@@ -231,23 +233,23 @@ public class EntityPredicate implements Predicate<SavedEntity> {
     }
 
     /**
-     * Evaluates a {@link SavedEntity} against all configured conditions within this predicate.
+     * Evaluates an {@link Entity} against all configured conditions within this predicate.
      *
-     * @param info The {@link SavedEntity} to test.
+     * @param info The entity information to test.
      * @return True if the entity satisfies all identity, data, and nested rules; false otherwise.
      */
     @Override
-    @SuppressWarnings("unchecked")
-    public boolean test(SavedEntity info) {
+    public boolean test(Entity info) {
         if (info == null) {
             return false;
         }
 
         if (id != null) {
             String targetId = id.asString();
-            String entityId = info.getType().right().isEmpty()
-                ? info.getType().right().get().getId().asString()
-                : "minecraft:" + info.getType().left().get().name().toLowerCase(Locale.ROOT);
+            CustomEntity custom = CustomEntity.resolve(info);
+            String entityId = custom != null
+                ? custom.getId().asString()
+                : "minecraft:" + info.getType().name().toLowerCase(Locale.ROOT);
 
             if (!targetId.equals(entityId)) {
                 return false;
@@ -255,15 +257,13 @@ public class EntityPredicate implements Predicate<SavedEntity> {
         }
 
         if (!data.isEmpty()) {
-            Object rawData = info.getRawData();
-            if (!(rawData instanceof Map)) {
-                return false;
-            }
-
-            Map<Object, Object> rawMap = (Map<Object, Object>) rawData;
-            JsonNode jsonNode = MAPPER.valueToTree(rawMap);
-
-            if (!checkNodes(jsonNode, data)) {
+            DataResult<Map<Object, Object>> saveRes = EntityAdapter.save(YamlOps.INSTANCE, info);
+            if (saveRes.isSuccess()) {
+                JsonNode jsonNode = MAPPER.valueToTree(saveRes.getOrThrow());
+                if (!checkNodes(jsonNode, data)) {
+                    return false;
+                }
+            } else {
                 return false;
             }
         }

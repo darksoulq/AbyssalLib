@@ -9,15 +9,14 @@ import net.kyori.adventure.key.Key;
  * @param key          The unique key identifying this attribute definition.
  * @param defaultValue The default base value used if no data is stored for this attribute.
  */
-public record Attribute(Key key, double defaultValue) {
+public record CustomAttribute(Key key, double defaultValue) {
     /**
      * Constructs a new attribute definition.
      *
      * @param key          The unique key for this attribute.
      * @param defaultValue The fallback base value when not explicitly set.
      */
-    public Attribute {
-    }
+    public CustomAttribute {}
 
     /**
      * Returns the unique key used to identify this attribute.

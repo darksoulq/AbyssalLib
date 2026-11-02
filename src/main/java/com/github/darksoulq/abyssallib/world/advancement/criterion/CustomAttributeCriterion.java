@@ -4,7 +4,7 @@ import com.github.darksoulq.abyssallib.common.serialization.Codec;
 import com.github.darksoulq.abyssallib.common.serialization.Codecs;
 import com.github.darksoulq.abyssallib.common.serialization.RecordBuilder;
 import com.github.darksoulq.abyssallib.server.registry.Registries;
-import com.github.darksoulq.abyssallib.world.data.attribute.Attribute;
+import com.github.darksoulq.abyssallib.world.data.attribute.CustomAttribute;
 import com.github.darksoulq.abyssallib.world.data.attribute.EntityAttributes;
 import net.kyori.adventure.key.Key;
 import org.bukkit.entity.Player;
@@ -54,7 +54,7 @@ public class CustomAttributeCriterion implements AdvancementCriterion {
      */
     @Override
     public boolean isMet(Player player) {
-        Attribute attribute = Registries.ATTRIBUTES.get(attrKey.asString());
+        CustomAttribute attribute = Registries.ATTRIBUTES.get(attrKey.asString());
         if (attribute == null) {
             return false;
         }
