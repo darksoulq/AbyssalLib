@@ -18,6 +18,8 @@ import org.bukkit.craftbukkit.entity.CraftPlayer;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.logging.Level;
+
 /**
  * Manages the injection of Netty handlers into the player's network pipeline.
  * <p>
@@ -62,7 +64,11 @@ public final class PacketInterceptor {
                         }
                         super.channelRead(ctx, result);
                     } catch (Exception e) {
-                        AbyssalLib.getInstance().getLogger().warning("Error processing incoming packet: " + e.getMessage());
+                        AbyssalLib.getInstance().getLogger().log(
+                            Level.WARNING,
+                            "Error processing incomming packet: " + packet.getClass().getSimpleName(),
+                            e
+                        );
                         super.channelRead(ctx, msg);
                     }
                     return;
@@ -92,7 +98,11 @@ public final class PacketInterceptor {
                         }
                         super.write(ctx, result, promise);
                     } catch (Exception e) {
-                        AbyssalLib.getInstance().getLogger().warning("Error processing outgoing packet: " + e.getMessage());
+                        AbyssalLib.getInstance().getLogger().log(
+                            Level.WARNING,
+                            "Error processing outgoing packet: " + packet.getClass().getSimpleName(),
+                            e
+                        );
                         super.write(ctx, msg, promise);
                     }
                     return;

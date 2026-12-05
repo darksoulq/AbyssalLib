@@ -7,7 +7,6 @@ import com.github.darksoulq.abyssallib.server.event.SubscribeEvent;
 import io.papermc.paper.event.connection.configuration.AsyncPlayerConnectionConfigureEvent;
 import net.kyori.adventure.resource.ResourcePackInfo;
 import net.kyori.adventure.resource.ResourcePackRequest;
-import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import org.bukkit.event.player.PlayerJoinEvent;
 
 import java.util.ArrayList;
@@ -18,58 +17,62 @@ public class PackEvent {
     @SubscribeEvent
     public void onPLayerJoin(PlayerJoinEvent e) {
         if (!AbyssalLib.CONFIG.rp.sendPhase.get().equals(PluginConfig.SendPhase.JOIN)) return;
+
         String hostOverride = ReloadCommand.getHostOverride(e.getPlayer().getAddress(), e.getPlayer().getVirtualHost());
         List<ResourcePackInfo> rps = new ArrayList<>();
         ReloadCommand.loadRPInfos(rps, false, hostOverride);
-        if (!rps.isEmpty()) {
-            e.getPlayer().sendResourcePacks(ResourcePackRequest.resourcePackRequest()
-                .packs(rps)
-                .required(true)
-                .build()
-            );
-        }
+
+        if (rps.isEmpty()) return;
+
+        e.getPlayer().sendResourcePacks(ResourcePackRequest.resourcePackRequest()
+            .packs(rps)
+            .required(true)
+            .build()
+        );
     }
 
     @SubscribeEvent
     public void onPlayerConfig(AsyncPlayerConnectionConfigureEvent e) {
         if (!AbyssalLib.CONFIG.rp.sendPhase.get().equals(PluginConfig.SendPhase.CONFIGURATION)) return;
 
-        String hostOverride = null;
         List<ResourcePackInfo> rps = new ArrayList<>();
-        ReloadCommand.loadRPInfos(rps, false, hostOverride);
+        ReloadCommand.loadRPInfos(rps, false, null);
 
-        if (!rps.isEmpty()) {
-            final Object lock = new Object();
-            final boolean[] done = {false};
-            final int targetPacks = rps.size();
-            final int[] completedPacks = {0};
+        if (rps.isEmpty()) return;
 
-            e.getConnection().getAudience().sendResourcePacks(
-                ResourcePackRequest.resourcePackRequest()
-                    .packs(rps)
-                    .required(true)
-                    .callback((uuid, status, audience) -> {
-                        if (!status.intermediate()) {
-                            synchronized (lock) {
-                                completedPacks[0]++;
-                                if (completedPacks[0] >= targetPacks) {
-                                    done[0] = true;
-                                    lock.notifyAll();
-                                }
+        final Object lock = new Object();
+        final boolean[] done = {false};
+        final int targetPacks = rps.size();
+        final int[] completedPacks = {0};
+
+        e.getConnection().getAudience().sendResourcePacks(
+            ResourcePackRequest.resourcePackRequest()
+                .packs(rps)
+                .required(true)
+                .callback((uuid, status, audience) -> {
+                    if (!status.intermediate()) {
+                        synchronized (lock) {
+                            completedPacks[0]++;
+                            if (completedPacks[0] >= targetPacks) {
+                                done[0] = true;
+                                lock.notifyAll();
                             }
                         }
-                    })
-                    .build()
-            );
-
-            synchronized (lock) {
-                while (!done[0]) {
-                    try {
-                        lock.wait();
-                    } catch (InterruptedException ex) {
-                        Thread.currentThread().interrupt();
-                        break;
                     }
+                })
+                .build()
+        );
+
+        long deadline = System.currentTimeMillis() + 30000L;
+        synchronized (lock) {
+            while (!done[0]) {
+                long remaining = deadline - System.currentTimeMillis();
+                if (remaining <= 0) break;
+                try {
+                    lock.wait(remaining);
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    break;
                 }
             }
         }

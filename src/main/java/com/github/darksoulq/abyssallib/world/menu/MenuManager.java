@@ -7,10 +7,10 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.InventoryView;
 import org.jetbrains.annotations.ApiStatus;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 @ApiStatus.Experimental
 public class MenuManager {
@@ -74,13 +74,17 @@ public class MenuManager {
     }
 
     public static void linkMenuContainer(AbstractContainerMenu menu, Container container) {
-        CONTAINER_MENUS.computeIfAbsent(container, k -> new ArrayList<>(1)).add(menu);
+        List<AbstractContainerMenu> menus = CONTAINER_MENUS.computeIfAbsent(container, k -> new CopyOnWriteArrayList<>());
+        if (!menus.contains(menu)) {
+            menus.add(menu);
+        }
     }
 
     public static void unlinkMenu(AbstractContainerMenu menu) {
-        for (List<AbstractContainerMenu> menus : CONTAINER_MENUS.values()) {
-            menus.remove(menu);
-        }
+        CONTAINER_MENUS.entrySet().removeIf(entry -> {
+            entry.getValue().remove(menu);
+            return entry.getValue().isEmpty();
+        });
     }
 
     public static void invalidateContainer(Container container) {

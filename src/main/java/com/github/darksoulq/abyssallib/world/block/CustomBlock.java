@@ -79,6 +79,11 @@ public class CustomBlock implements Cloneable, Locatable {
     private boolean dirty = true;
 
     /**
+     * Indicates whether this block's chunk is currently loaded.
+     */
+    private boolean loaded = false;
+
+    /**
      * Constructs a new CustomBlock with the given identifier.
      *
      * @param id the unique identifier
@@ -216,6 +221,15 @@ public class CustomBlock implements Cloneable, Locatable {
     }
 
     /**
+     * Checks whether this block's chunk is currently loaded.
+     *
+     * @return true if loaded, false if unloaded
+     */
+    public boolean isLoaded() {
+        return loaded;
+    }
+
+    /**
      * Places the block at the specified Bukkit block location.
      *
      * @param block   the target block
@@ -237,6 +251,7 @@ public class CustomBlock implements Cloneable, Locatable {
             }
 
             markDirty();
+            this.loaded = true;
             BlockManager.register(this);
             startTicking();
         } else {
@@ -371,40 +386,89 @@ public class CustomBlock implements Cloneable, Locatable {
     @Override
     public CustomBlock clone() {
         try {
-            return (CustomBlock) super.clone();
+            CustomBlock copy = (CustomBlock) super.clone();
+            copy.tickTask = null;
+            copy.loaded = false;
+            return copy;
         } catch (CloneNotSupportedException e) {
             throw new RuntimeException(e);
         }
     }
 
     /**
-     * Called when the block is loaded from disk.
+     * Checks whether this block should remain active and receive {@link #onUnloadedTick()}
+     * while its chunk is unloaded.
+     *
+     * @return true if this block should tick while unloaded, false otherwise
+     */
+    public boolean shouldTickWhileUnloaded() {
+        return false;
+    }
+
+    /**
+     * Called when the block is loaded from disk or its chunk is loaded.
      */
     public void onLoad() {
+        this.loaded = true;
         startTicking();
     }
 
     /**
      * Called when the block is unloaded (chunk unload or server stop).
+     * If {@link #shouldTickWhileUnloaded()} is true, the tick task stays active
+     * and transitions to calling {@link #onUnloadedTick()}.
      */
     public void onUnLoad() {
+        this.loaded = false;
+        if (!shouldTickWhileUnloaded()) {
+            stopTicking();
+        }
+    }
+
+    /**
+     * Starts ticking this block in the unloaded state (e.g., on server startup before its chunk is loaded).
+     */
+    @ApiStatus.Internal
+    public void startUnloadedTicking() {
+        this.loaded = false;
+        if (shouldTickWhileUnloaded()) {
+            startTicking();
+        }
+    }
+
+    /**
+     * Forcibly stops this block's tick task regardless of {@link #shouldTickWhileUnloaded()}.
+     * Used when the block is removed or unregistered.
+     */
+    @ApiStatus.Internal
+    public void forceStopTicking() {
+        this.loaded = false;
         stopTicking();
     }
 
     /**
-     * Called every server tick. Override to provide active logic.
+     * Called every server tick while the block's chunk is loaded. Override to provide active logic.
      */
     public void onTick() {
     }
 
     /**
-     * Called during a random world tick.
+     * Called every server tick while the block's chunk is unloaded, if {@link #shouldTickWhileUnloaded()} is true.
+     * <p>
+     * Avoid calling {@code getLocation().getBlock()} inside this method, as doing so will force-load the chunk.
+     */
+    public void onUnloadedTick() {
+    }
+
+    /**
+     * Called during a random world tick while the block's chunk is loaded.
      */
     public void onRandomTick() {
     }
 
     /**
-     * Validates whether the block is still correct state or not
+     * Validates whether the block is still correct state or not.
+     *
      * @param block the block to check
      * @return whether its valid
      */
@@ -413,11 +477,20 @@ public class CustomBlock implements Cloneable, Locatable {
     }
 
     /**
-     * starts regional ticking.
+     * Starts regional ticking.
      */
     protected void startTicking() {
         if (tickTask == null && location != null) {
             tickTask = AbyssalLib.SCHEDULER.schedule(() -> {
+                if (!loaded) {
+                    if (shouldTickWhileUnloaded()) {
+                        onUnloadedTick();
+                    } else {
+                        stopTicking();
+                    }
+                    return;
+                }
+
                 if (!isValidState(location.getBlock())) {
                     stopTicking();
                     BlockManager.remove(location);

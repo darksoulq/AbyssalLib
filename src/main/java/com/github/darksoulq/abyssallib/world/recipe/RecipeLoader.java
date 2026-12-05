@@ -21,7 +21,9 @@ import org.jetbrains.annotations.ApiStatus;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.logging.Level;
 
 /**
@@ -33,6 +35,8 @@ import java.util.logging.Level;
 public class RecipeLoader {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static boolean initialized = false;
+    private static final Set<NamespacedKey> REGISTERED_KEYS = new HashSet<>();
 
     /**
      * Recursively scans a folder and loads all JSON and YAML files found as recipes.
@@ -219,11 +223,24 @@ public class RecipeLoader {
      */
     @ApiStatus.Internal
     public static void reload() {
+        initialized = false;
+
+        for (NamespacedKey key : List.copyOf(REGISTERED_KEYS)) {
+            unregisterFromBukkit(key);
+        }
+        REGISTERED_KEYS.clear();
+
         Bukkit.getPluginManager().callEvent(new RecipeReloadEvent());
 
         for (CustomRecipe recipe : Registries.RECIPES.getAll().values()) {
             registerToBukkit(recipe);
         }
+
+        initialized = true;
+    }
+
+    public static boolean isInitialized() {
+        return initialized;
     }
 
     /**
@@ -246,14 +263,23 @@ public class RecipeLoader {
         }
 
         //? if <=26.2 {
-        /*switch (recipe) {
-            case BukkitRecipeProvider provider -> Bukkit.addRecipe(provider.toBukkit(), true);
-            case PotionMixProvider provider -> Bukkit.getPotionBrewer().addPotionMix(provider.toPotionMix());
-            default -> {
-            }
+    /*switch (recipe) {
+        case BukkitRecipeProvider provider -> {
+            Bukkit.addRecipe(provider.toBukkit(), true);
+            REGISTERED_KEYS.add(key);
         }
-        *///?} else {
-        if (recipe instanceof BukkitRecipeProvider provider) Bukkit.addRecipe(provider.toBukkit(), true);
+        case PotionMixProvider provider -> {
+            Bukkit.getPotionBrewer().addPotionMix(provider.toPotionMix());
+            REGISTERED_KEYS.add(key);
+        }
+        default -> {
+        }
+    }
+    *///?} else {
+        if (recipe instanceof BukkitRecipeProvider provider) {
+            Bukkit.addRecipe(provider.toBukkit());
+            REGISTERED_KEYS.add(key);
+        }
         //?}
     }
 
@@ -262,8 +288,9 @@ public class RecipeLoader {
      *
      * @param key The NamespacedKey of the recipe to unregister.
      */
-    private static void unregisterFromBukkit(NamespacedKey key) {
-        Bukkit.removeRecipe(key);
+    public static void unregisterFromBukkit(NamespacedKey key) {
+        REGISTERED_KEYS.remove(key);
+        Bukkit.removeRecipe(key, true);
 
         try {
             Bukkit.getPotionBrewer().removePotionMix(key);

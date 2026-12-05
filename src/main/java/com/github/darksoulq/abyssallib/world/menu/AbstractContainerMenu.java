@@ -80,17 +80,34 @@ public abstract class AbstractContainerMenu implements ContainerListener {
         throw new IllegalArgumentException("Unknown MenuType: " + type.getKey());
     }
 
+    private void connectContainer(Container container) {
+        if (container instanceof DummyContainer || container instanceof VisualContainer) {
+            return;
+        }
+        if (!this.connectedContainers.contains(container)) {
+            this.connectedContainers.add(container);
+            container.addListener(this);
+            MenuManager.linkMenuContainer(this, container);
+        }
+    }
+
     protected Slot addSlot(Slot slot) {
         if (this.slots.size() >= this.maxSlots) {
             throw new IllegalStateException("Maximum slot capacity reached (" + this.maxSlots + ")");
         }
         slot.index = this.slots.size();
         this.slots.add(slot);
-        if (!this.connectedContainers.contains(slot.container)) {
-            this.connectedContainers.add(slot.container);
-            slot.container.addListener(this);
-            MenuManager.linkMenuContainer(this, slot.container);
+        this.connectContainer(slot.container);
+        return slot;
+    }
+
+    public Slot setSlot(int index, Slot slot) {
+        if (index < 0 || index >= this.slots.size()) {
+            throw new IndexOutOfBoundsException("Slot index out of bounds: " + index);
         }
+        slot.index = index;
+        this.slots.set(index, slot);
+        this.connectContainer(slot.container);
         return slot;
     }
 
@@ -686,6 +703,7 @@ public abstract class AbstractContainerMenu implements ContainerListener {
         for (Container container : this.connectedContainers) {
             container.removeListener(this);
         }
+        this.connectedContainers.clear();
         MenuManager.unlinkMenu(this);
 
         for (Map.Entry<Player, ItemStack> entry : this.carriedItems.entrySet()) {

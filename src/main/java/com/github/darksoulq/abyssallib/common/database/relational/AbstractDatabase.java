@@ -69,17 +69,25 @@ public abstract class AbstractDatabase {
     public <T> T executeTransactionResult(Function<Connection, T> action) {
         try {
             Connection conn = getConnection();
-            boolean originalAutoCommit = conn.getAutoCommit();
-            conn.setAutoCommit(false);
-            try {
-                T result = action.apply(conn);
-                conn.commit();
-                return result;
-            } catch (Exception e) {
-                conn.rollback();
-                throw new RuntimeException("Transaction failed, rolled back.", e);
-            } finally {
-                conn.setAutoCommit(originalAutoCommit);
+            synchronized (conn) {
+                boolean originalAutoCommit = conn.getAutoCommit();
+                conn.setAutoCommit(false);
+                try {
+                    T result = action.apply(conn);
+                    conn.commit();
+                    return result;
+                } catch (Exception e) {
+                    try {
+                        if (!conn.getAutoCommit()) {
+                            conn.rollback();
+                        }
+                    } catch (SQLException rollbackEx) {
+                        e.addSuppressed(rollbackEx);
+                    }
+                    throw new RuntimeException("Transaction failed, rolled back.", e);
+                } finally {
+                    conn.setAutoCommit(originalAutoCommit);
+                }
             }
         } catch (SQLException e) {
             throw new RuntimeException("Database error during transaction", e);

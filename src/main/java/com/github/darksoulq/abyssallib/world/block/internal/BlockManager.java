@@ -52,7 +52,9 @@ public class BlockManager {
     }
 
     public static final RegionalHashMap<BlockPos, CustomBlock> BLOCKS = new RegionalHashMap<>(true);
+    public static final RegionalHashMap<BlockPos, CustomBlock> UNLOADED_BLOCKS = new RegionalHashMap<>(true);
     private static Database DATABASE;
+    private static volatile boolean ready = false;
 
     public static void load() {
         AbyssalLib.SCHEDULER.schedule(() -> {
@@ -81,12 +83,45 @@ public class BlockManager {
                 DATABASE.executor().executeRaw("CREATE INDEX IF NOT EXISTS idx_blocks_chunk ON blocks(world, chunk_x, chunk_z)");
 
                 TextUtil.buildGson();
+                ready = true;
+
+                List<BlockRow> allRows = DATABASE.executor().table("blocks")
+                    .where("block_id IS NOT NULL")
+                    .select(rs -> new BlockRow(
+                        rs.getString("world"),
+                        rs.getInt("x"),
+                        rs.getInt("y"),
+                        rs.getInt("z"),
+                        rs.getString("block_id"),
+                        rs.getString("data")
+                    ));
 
                 AbyssalLib.SCHEDULER.schedule(() -> {
                     for (World world : Bukkit.getWorlds()) {
                         for (Chunk chunk : world.getLoadedChunks()) {
                             loadChunk(chunk);
                         }
+                    }
+
+                    for (BlockRow row : allRows) {
+                        if (!Registries.BLOCKS.contains(row.blockId())) continue;
+                        CustomBlock template = Registries.BLOCKS.get(row.blockId());
+                        if (!template.shouldTickWhileUnloaded()) continue;
+
+                        World world = Bukkit.getWorld(row.world());
+                        if (world == null) continue;
+
+                        int cx = row.x() >> 4;
+                        int cz = row.z() >> 4;
+                        if (world.isChunkLoaded(cx, cz)) continue;
+
+                        Location loc = new Location(world, row.x(), row.y(), row.z());
+                        BlockPos pos = new BlockPos(loc);
+                        if (BLOCKS.containsKey(pos) || UNLOADED_BLOCKS.containsKey(pos)) continue;
+
+                        CustomBlock block = instantiateFromRow(template, loc, row);
+                        block.startUnloadedTicking();
+                        UNLOADED_BLOCKS.put(pos, block);
                     }
                 }).global().once();
             }).onFailure(t -> {
@@ -104,9 +139,19 @@ public class BlockManager {
     }
 
     public static void shutdown() {
+        if (!ready || DATABASE == null) return;
+        ready = false;
+
         int saved = save();
         if (saved > 0) {
             AbyssalLib.LOGGER.info("Saved " + saved + " blocks during shutdown.");
+        }
+
+        for (CustomBlock block : BLOCKS.values()) {
+            block.forceStopTicking();
+        }
+        for (CustomBlock block : UNLOADED_BLOCKS.values()) {
+            block.forceStopTicking();
         }
 
         Try.run(() -> {
@@ -117,6 +162,20 @@ public class BlockManager {
     }
 
     public static void loadChunk(Chunk chunk) {
+        if (!ready || DATABASE == null) return;
+
+        RegionKey key = new RegionKey(chunk.getWorld().getUID(), chunk.getX(), chunk.getZ());
+        Map<BlockPos, CustomBlock> unloadedRegion = UNLOADED_BLOCKS.getRegion(key);
+        if (!unloadedRegion.isEmpty()) {
+            List<Map.Entry<BlockPos, CustomBlock>> toPromote = new ArrayList<>(unloadedRegion.entrySet());
+            for (Map.Entry<BlockPos, CustomBlock> entry : toPromote) {
+                UNLOADED_BLOCKS.remove(entry.getKey());
+                CustomBlock block = entry.getValue();
+                block.onLoad();
+                BLOCKS.put(entry.getKey(), block);
+            }
+        }
+
         String worldName = chunk.getWorld().getName();
         int cx = chunk.getX();
         int cz = chunk.getZ();
@@ -147,29 +206,34 @@ public class BlockManager {
                         continue;
                     }
 
-                    CustomBlock block = Registries.BLOCKS.get(row.blockId()).clone();
-                    block.setLocation(loc);
-
-                    BlockEntity entity = block.createBlockEntity(loc);
-                    if (entity != null) {
-                        Try.run(() -> {
-                            DataResult<Void> res = entity.deserialize(JsonOps.INSTANCE, new JsonMapper().readTree(row.dataJson()));
-                            if (res.isError()) {
-                                AbyssalLib.LOGGER.warning("Failed to deserialize block entity at " + loc + ": " + res.error().get());
-                            } else if (res.isPartial()) {
-                                res.warnings().forEach(w -> AbyssalLib.LOGGER.warning("Warning deserializing block entity at " + loc + ": " + w.message()));
-                            }
-                            entity.onLoad();
-                            block.setEntity(entity);
-                        }).onFailure(Throwable::printStackTrace);
-                    }
-
-                    block.setDirty(false);
+                    CustomBlock block = instantiateFromRow(Registries.BLOCKS.get(row.blockId()), loc, row);
                     block.onLoad();
                     BLOCKS.put(pos, block);
                 }
             }).global().once();
         }).async().once();
+    }
+
+    private static CustomBlock instantiateFromRow(CustomBlock template, Location loc, BlockRow row) {
+        CustomBlock block = template.clone();
+        block.setLocation(loc);
+
+        BlockEntity entity = block.createBlockEntity(loc);
+        if (entity != null) {
+            Try.run(() -> {
+                DataResult<Void> res = entity.deserialize(JsonOps.INSTANCE, new JsonMapper().readTree(row.dataJson()));
+                if (res.isError()) {
+                    AbyssalLib.LOGGER.warning("Failed to deserialize block entity at " + loc + ": " + res.error().get());
+                } else if (res.isPartial()) {
+                    res.warnings().forEach(w -> AbyssalLib.LOGGER.warning("Warning deserializing block entity at " + loc + ": " + w.message()));
+                }
+                entity.onLoad();
+                block.setEntity(entity);
+            }).onFailure(Throwable::printStackTrace);
+        }
+
+        block.setDirty(false);
+        return block;
     }
 
     public static void unloadChunk(Chunk chunk) {
@@ -183,6 +247,10 @@ public class BlockManager {
         for (Map.Entry<BlockPos, CustomBlock> entry : regionMap.entrySet()) {
             CustomBlock block = entry.getValue();
             block.onUnLoad();
+
+            if (block.shouldTickWhileUnloaded()) {
+                UNLOADED_BLOCKS.put(entry.getKey(), block);
+            }
 
             if (block.isDirty()) {
                 block.setDirty(false);
@@ -211,36 +279,31 @@ public class BlockManager {
     }
 
     public static void unloadById(String blockId) {
-        List<BlockPos> toRemove = new ArrayList<>();
-        for (CustomBlock block : BLOCKS.values()) {
-            if (block.getId().asString().equals(blockId)) {
-                toRemove.add(new BlockPos(block.getLocation()));
-            }
-        }
-
-        for (BlockPos pos : toRemove) {
-            CustomBlock block = BLOCKS.remove(pos);
-            if (block != null) {
-                block.onUnLoad();
-                if (block.isDirty()) {
-                    saveAsync(block);
-                }
-            }
-        }
+        unloadMatching(BLOCKS, blockId, true);
+        unloadMatching(UNLOADED_BLOCKS, blockId, true);
     }
 
     public static void unloadByNamespace(String namespace) {
+        unloadMatching(BLOCKS, namespace, false);
+        unloadMatching(UNLOADED_BLOCKS, namespace, false);
+    }
+
+    private static void unloadMatching(RegionalHashMap<BlockPos, CustomBlock> map, String match, boolean exactId) {
         List<BlockPos> toRemove = new ArrayList<>();
-        for (CustomBlock block : BLOCKS.values()) {
-            if (block.getId().namespace().equals(namespace)) {
+        for (CustomBlock block : map.values()) {
+            boolean matches = exactId
+                ? block.getId().asString().equals(match)
+                : block.getId().namespace().equals(match);
+            if (matches) {
                 toRemove.add(new BlockPos(block.getLocation()));
             }
         }
 
         for (BlockPos pos : toRemove) {
-            CustomBlock block = BLOCKS.remove(pos);
+            CustomBlock block = map.remove(pos);
             if (block != null) {
                 block.onUnLoad();
+                block.forceStopTicking();
                 if (block.isDirty()) {
                     saveAsync(block);
                 }
@@ -249,17 +312,8 @@ public class BlockManager {
     }
 
     public static void removeById(String blockId) {
-        List<BlockPos> toRemove = new ArrayList<>();
-        for (CustomBlock block : BLOCKS.values()) {
-            if (block.getId().asString().equals(blockId)) {
-                toRemove.add(new BlockPos(block.getLocation()));
-            }
-        }
-
-        for (BlockPos pos : toRemove) {
-            CustomBlock block = BLOCKS.remove(pos);
-            if (block != null) block.onUnLoad();
-        }
+        removeMatching(BLOCKS, blockId, true);
+        removeMatching(UNLOADED_BLOCKS, blockId, true);
 
         AbyssalLib.SCHEDULER.schedule(() -> {
             DATABASE.executor().table("blocks").delete()
@@ -269,23 +323,34 @@ public class BlockManager {
     }
 
     public static void removeByNamespace(String namespace) {
-        List<BlockPos> toRemove = new ArrayList<>();
-        for (CustomBlock block : BLOCKS.values()) {
-            if (block.getId().namespace().equals(namespace)) {
-                toRemove.add(new BlockPos(block.getLocation()));
-            }
-        }
-
-        for (BlockPos pos : toRemove) {
-            CustomBlock block = BLOCKS.remove(pos);
-            if (block != null) block.onUnLoad();
-        }
+        removeMatching(BLOCKS, namespace, false);
+        removeMatching(UNLOADED_BLOCKS, namespace, false);
 
         AbyssalLib.SCHEDULER.schedule(() -> {
             DATABASE.executor().table("blocks").delete()
                 .where("block_id LIKE ?", namespace + ":%")
                 .execute();
         }).async().once();
+    }
+
+    private static void removeMatching(RegionalHashMap<BlockPos, CustomBlock> map, String match, boolean exactId) {
+        List<BlockPos> toRemove = new ArrayList<>();
+        for (CustomBlock block : map.values()) {
+            boolean matches = exactId
+                ? block.getId().asString().equals(match)
+                : block.getId().namespace().equals(match);
+            if (matches) {
+                toRemove.add(new BlockPos(block.getLocation()));
+            }
+        }
+
+        for (BlockPos pos : toRemove) {
+            CustomBlock block = map.remove(pos);
+            if (block != null) {
+                block.onUnLoad();
+                block.forceStopTicking();
+            }
+        }
     }
 
     public static void reindexChunks() {
@@ -330,9 +395,16 @@ public class BlockManager {
     public static void remove(Location loc) {
         if (loc == null) return;
 
-        CustomBlock block = BLOCKS.remove(new BlockPos(loc));
+        BlockPos pos = new BlockPos(loc);
+        CustomBlock block = BLOCKS.remove(pos);
         if (block != null) {
             block.onUnLoad();
+            block.forceStopTicking();
+        }
+
+        CustomBlock unloaded = UNLOADED_BLOCKS.remove(pos);
+        if (unloaded != null) {
+            unloaded.forceStopTicking();
         }
 
         AbyssalLib.SCHEDULER.schedule(() -> {
@@ -348,10 +420,16 @@ public class BlockManager {
     }
 
     public static int save() {
-        if (BLOCKS.isEmpty()) return 0;
+        if (BLOCKS.isEmpty() && UNLOADED_BLOCKS.isEmpty()) return 0;
 
         List<CustomBlock> toSave = new ArrayList<>();
         for (CustomBlock block : BLOCKS.values()) {
+            if (block.isDirty()) {
+                block.setDirty(false);
+                toSave.add(block);
+            }
+        }
+        for (CustomBlock block : UNLOADED_BLOCKS.values()) {
             if (block.isDirty()) {
                 block.setDirty(false);
                 toSave.add(block);

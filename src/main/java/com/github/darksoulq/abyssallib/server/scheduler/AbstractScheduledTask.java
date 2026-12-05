@@ -1,5 +1,6 @@
 package com.github.darksoulq.abyssallib.server.scheduler;
 
+import com.github.darksoulq.abyssallib.AbyssalLib;
 import org.bukkit.entity.Entity;
 
 import java.time.Instant;
@@ -7,6 +8,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.function.BooleanSupplier;
+import java.util.logging.Level;
 
 public class AbstractScheduledTask {
     protected final CompletableFuture<Void> completion = new CompletableFuture<>();
@@ -51,8 +53,9 @@ public class AbstractScheduledTask {
                 }
             } catch (Throwable t) {
                 failure = t;
-                cancel();
+                AbyssalLib.LOGGER.log(Level.SEVERE, "Uncaught exception in scheduled task", t);
                 completion.completeExceptionally(t);
+                cancel();
             }
             running = false;
         };

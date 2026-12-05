@@ -1,6 +1,8 @@
 package com.github.darksoulq.abyssallib.server.translation.internal;
 
 import com.github.darksoulq.abyssallib.AbyssalLib;
+import com.github.darksoulq.abyssallib.common.reflection.Reflect;
+import com.github.darksoulq.abyssallib.common.reflection.ReflectField;
 import com.github.darksoulq.abyssallib.server.scheduler.Clock;
 import com.github.darksoulq.abyssallib.server.translation.ClientItemModifier;
 import com.github.darksoulq.abyssallib.server.translation.ItemTranslationContext;
@@ -10,6 +12,9 @@ import com.google.common.cache.CacheBuilder;
 import com.mojang.datafixers.util.Pair;
 import io.papermc.paper.adventure.PaperAdventure;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
+import net.kyori.adventure.text.TranslatableComponent;
+import net.kyori.adventure.text.TranslationArgument;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.NonNullList;
@@ -38,7 +43,6 @@ import org.bukkit.craftbukkit.entity.CraftPlayer;
 import org.bukkit.craftbukkit.inventory.CraftItemStack;
 import org.bukkit.entity.Player;
 
-import java.lang.reflect.Field;
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -52,7 +56,12 @@ public class ItemPacketModifier {
         .maximumSize(20000)
         .expireAfterAccess(Duration.of(2, ChronoUnit.HOURS))
         .build();
-    private static final Map<ItemStack, UUID> ITEM_UUID_CACHE = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Cache<ItemStack, UUID> ITEM_UUID_CACHE = CacheBuilder.newBuilder()
+        .weakKeys()
+        .build();
+
+    private static final Map<Class<?>, List<ReflectField<net.minecraft.network.chat.Component>>> BOSS_EVENT_COMPONENT_FIELDS = new ConcurrentHashMap<>();
+    private static final Map<Class<?>, List<ReflectField<Object>>> BOSS_EVENT_INNER_FIELDS = new ConcurrentHashMap<>();
 
     private static final Pattern LANG_PATTERN = Pattern.compile("<(?:lang|tr|translate):([^>]+)>");
     private static final Pattern LANG_OR_PATTERN = Pattern.compile("<(?:lang_or|tr_or|translate_or):([^:]+):([^>]+)>");
@@ -71,6 +80,7 @@ public class ItemPacketModifier {
     public static void startUpdater() {
         AbyssalLib.SCHEDULER.schedule(() -> {
             TRANSLATION_STATES.keySet().removeIf(uuid -> Bukkit.getPlayer(uuid) == null);
+            boolean hasModifiers = !MODIFIERS.isEmpty();
 
             for (Player player : Bukkit.getOnlinePlayers()) {
                 GameMode gm = player.getGameMode();
@@ -93,6 +103,11 @@ public class ItemPacketModifier {
 
                     if (slot.hasItem()) {
                         ItemStack original = slot.getItem();
+                        if (!hasModifiers && isPlainItem(original)) {
+                            states.remove(i);
+                            continue;
+                        }
+
                         ItemStack processed = processItemSend(original, player);
 
                         int currentState = getTranslationState(processed);
@@ -112,6 +127,11 @@ public class ItemPacketModifier {
 
                 ItemStack carried = menu.getCarried();
                 if (!carried.isEmpty()) {
+                    if (!hasModifiers && isPlainItem(carried)) {
+                        states.remove(-1);
+                        continue;
+                    }
+
                     ItemStack processedCarried = processItemSend(carried, player);
 
                     int currentState = getTranslationState(processedCarried);
@@ -129,6 +149,14 @@ public class ItemPacketModifier {
                 }
             }
         }).after(AbyssalLib.CONFIG.features.serverTranslationTickDelay.get(), Clock.TICKS).repeatEvery(AbyssalLib.CONFIG.features.serverTranslationTickDelay.get(), Clock.TICKS);
+    }
+
+    private static boolean isPlainItem(ItemStack stack) {
+        if (stack.get(DataComponents.CUSTOM_NAME) != null) return false;
+        if (stack.get(DataComponents.ITEM_NAME) != null) return false;
+        if (stack.get(DataComponents.LORE) != null) return false;
+        CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
+        return customData == null || (!customData.contains("OriginalItemId") && !customData.contains("OriginalItem"));
     }
 
     private static int getTranslationState(ItemStack stack) {
@@ -239,7 +267,7 @@ public class ItemPacketModifier {
             packet.body(),
             //? if <=26.2 {
             /*translateNMS(content, player),
-            *///?} else
+             *///?} else
             Optional.of(translateNMS(content.get(), player)),
             packet.filterMask(),
             translatedChatType
@@ -293,33 +321,61 @@ public class ItemPacketModifier {
         return new ClientboundSetObjectivePacket(dummy, packet.getMethod());
     }
 
-    private static Packet<?> handleBossEvent(ClientboundBossEventPacket packet, Player player) {
-        try {
-            for (Field field : packet.getClass().getDeclaredFields()) {
+    private static List<ReflectField<net.minecraft.network.chat.Component>> getComponentFields(Class<?> clazz) {
+        return BOSS_EVENT_COMPONENT_FIELDS.computeIfAbsent(clazz, c -> {
+            List<ReflectField<net.minecraft.network.chat.Component>> result = new ArrayList<>();
+            for (ReflectField<?> field : Reflect.of(c).fields()) {
                 if (net.minecraft.network.chat.Component.class.isAssignableFrom(field.getType())) {
-                    field.setAccessible(true);
-                    net.minecraft.network.chat.Component comp = (net.minecraft.network.chat.Component) field.get(packet);
-                    if (comp != null) {
-                        field.set(packet, translateNMS(comp, player));
-                    }
-                } else if (!field.getType().isPrimitive() && !field.getType().getName().startsWith("java.lang.")) {
-                    field.setAccessible(true);
-                    Object innerObj = field.get(packet);
-                    if (innerObj != null) {
-                        for (Field innerField : innerObj.getClass().getDeclaredFields()) {
-                            if (net.minecraft.network.chat.Component.class.isAssignableFrom(innerField.getType())) {
-                                innerField.setAccessible(true);
-                                net.minecraft.network.chat.Component innerComp = (net.minecraft.network.chat.Component) innerField.get(innerObj);
-                                if (innerComp != null) {
-                                    innerField.set(innerObj, translateNMS(innerComp, player));
-                                }
-                            }
+                    result.add(field.accessible().unchecked());
+                }
+            }
+            return result;
+        });
+    }
+
+    private static List<ReflectField<Object>> getInnerFields(Class<?> clazz) {
+        return BOSS_EVENT_INNER_FIELDS.computeIfAbsent(clazz, c -> {
+            List<ReflectField<Object>> result = new ArrayList<>();
+            for (ReflectField<?> field : Reflect.of(c).fields()) {
+                Class<?> type = field.getType();
+                if (!net.minecraft.network.chat.Component.class.isAssignableFrom(type)
+                    && !type.isPrimitive()
+                    && !type.getName().startsWith("java.lang.")) {
+                    result.add(field.accessible().unchecked());
+                }
+            }
+            return result;
+        });
+    }
+
+    private static Packet<?> handleBossEvent(ClientboundBossEventPacket packet, Player player) {
+        Class<?> packetClass = packet.getClass();
+
+        for (ReflectField<net.minecraft.network.chat.Component> field : getComponentFields(packetClass)) {
+            net.minecraft.network.chat.Component comp = field.get(packet).getOrNull();
+            if (comp != null) {
+                net.minecraft.network.chat.Component translated = translateNMS(comp, player);
+                if (translated != comp) {
+                    field.set(packet, translated);
+                }
+            }
+        }
+
+        for (ReflectField<Object> field : getInnerFields(packetClass)) {
+            Object innerObj = field.get(packet).getOrNull();
+            if (innerObj != null) {
+                for (ReflectField<net.minecraft.network.chat.Component> innerField : getComponentFields(innerObj.getClass())) {
+                    net.minecraft.network.chat.Component innerComp = innerField.get(innerObj).getOrNull();
+                    if (innerComp != null) {
+                        net.minecraft.network.chat.Component translated = translateNMS(innerComp, player);
+                        if (translated != innerComp) {
+                            innerField.set(innerObj, translated);
                         }
                     }
                 }
             }
-        } catch (Exception ignored) {
         }
+
         return packet;
     }
 
@@ -422,15 +478,23 @@ public class ItemPacketModifier {
                 case
                     Optional<?> opt when opt.isPresent() && opt.get() instanceof net.minecraft.network.chat.Component c -> {
                     net.minecraft.network.chat.Component translated = translateNMS(c, player);
-                    EntityDataSerializer<Optional<net.minecraft.network.chat.Component>> serializer = (EntityDataSerializer<Optional<net.minecraft.network.chat.Component>>) entry.serializer();
-                    newValues.add(new SynchedEntityData.DataValue<>(entry.id(), serializer, Optional.of(translated)));
-                    modified = true;
+                    if (translated != c) {
+                        EntityDataSerializer<Optional<net.minecraft.network.chat.Component>> serializer = (EntityDataSerializer<Optional<net.minecraft.network.chat.Component>>) entry.serializer();
+                        newValues.add(new SynchedEntityData.DataValue<>(entry.id(), serializer, Optional.of(translated)));
+                        modified = true;
+                    } else {
+                        newValues.add(entry);
+                    }
                 }
                 case net.minecraft.network.chat.Component c -> {
                     net.minecraft.network.chat.Component translated = translateNMS(c, player);
-                    EntityDataSerializer<net.minecraft.network.chat.Component> serializer = (EntityDataSerializer<net.minecraft.network.chat.Component>) entry.serializer();
-                    newValues.add(new SynchedEntityData.DataValue<>(entry.id(), serializer, translated));
-                    modified = true;
+                    if (translated != c) {
+                        EntityDataSerializer<net.minecraft.network.chat.Component> serializer = (EntityDataSerializer<net.minecraft.network.chat.Component>) entry.serializer();
+                        newValues.add(new SynchedEntityData.DataValue<>(entry.id(), serializer, translated));
+                        modified = true;
+                    } else {
+                        newValues.add(entry);
+                    }
                 }
                 case ItemStack stack -> {
                     ItemStack processed = processItemSend(stack, player);
@@ -504,61 +568,98 @@ public class ItemPacketModifier {
         ItemStack untranslated = untranslateItem(stack, player);
         boolean wasUntranslated = (untranslated != stack);
 
-        ItemStack workingCopy = untranslated.copy();
-        //? if <=26.2 {
-        /*org.bukkit.inventory.ItemStack bukkitStack = CraftItemStack.asCraftMirror(workingCopy);
-        *///?} else
-        org.bukkit.inventory.ItemStack bukkitStack = CraftItemStack.asBukkitMirror(workingCopy);
+        net.minecraft.network.chat.Component customName = untranslated.get(DataComponents.CUSTOM_NAME);
+        net.minecraft.network.chat.Component itemName = untranslated.get(DataComponents.ITEM_NAME);
+        ItemLore lore = untranslated.get(DataComponents.LORE);
 
+        if (MODIFIERS.isEmpty() && customName == null && itemName == null && lore == null) {
+            return wasUntranslated ? untranslated : stack;
+        }
+
+        ItemStack workingCopy = null;
+        org.bukkit.inventory.ItemStack bukkitStack;
         boolean modified = false;
-        for (ClientItemModifier modifier : MODIFIERS) {
-            if (modifier.modify(bukkitStack, player)) {
-                modified = true;
+
+        if (!MODIFIERS.isEmpty()) {
+            workingCopy = untranslated.copy();
+            //? if <=26.2 {
+            /*bukkitStack = CraftItemStack.asCraftMirror(workingCopy);
+             *///?} else
+            bukkitStack = CraftItemStack.asBukkitMirror(workingCopy);
+
+            for (ClientItemModifier modifier : MODIFIERS) {
+                if (modifier.modify(bukkitStack, player)) {
+                    modified = true;
+                }
             }
+
+            if (modified) {
+                customName = workingCopy.get(DataComponents.CUSTOM_NAME);
+                itemName = workingCopy.get(DataComponents.ITEM_NAME);
+                lore = workingCopy.get(DataComponents.LORE);
+            }
+        } else {
+            //? if <=26.2 {
+            /*bukkitStack = CraftItemStack.asCraftMirror(untranslated);
+             *///?} else
+            bukkitStack = CraftItemStack.asBukkitMirror(untranslated);
         }
 
         boolean needsTranslation = false;
-        net.minecraft.network.chat.Component customName = workingCopy.get(DataComponents.CUSTOM_NAME);
+
+        net.minecraft.network.chat.Component translatedCustomName = customName;
         if (customName != null) {
-            net.minecraft.network.chat.Component translated = translateItemNMS(customName, player, workingCopy, ItemTranslationContext.CUSTOM_NAME);
-            if (translated != customName) {
-                workingCopy.set(DataComponents.CUSTOM_NAME, translated);
+            translatedCustomName = translateItemNMS(customName, player, bukkitStack, ItemTranslationContext.CUSTOM_NAME);
+            if (translatedCustomName != customName) {
                 needsTranslation = true;
             }
         }
 
-        net.minecraft.network.chat.Component itemName = workingCopy.get(DataComponents.ITEM_NAME);
+        net.minecraft.network.chat.Component translatedItemName = itemName;
         if (itemName != null) {
-            net.minecraft.network.chat.Component translated = translateItemNMS(itemName, player, workingCopy, ItemTranslationContext.NAME);
-            if (translated != itemName) {
-                workingCopy.set(DataComponents.ITEM_NAME, translated);
+            translatedItemName = translateItemNMS(itemName, player, bukkitStack, ItemTranslationContext.NAME);
+            if (translatedItemName != itemName) {
                 needsTranslation = true;
             }
         }
 
-        ItemLore lore = workingCopy.get(DataComponents.LORE);
+        List<net.minecraft.network.chat.Component> translatedLines = null;
+        boolean loreChanged = false;
         if (lore != null) {
             List<net.minecraft.network.chat.Component> originalLines = lore.lines();
-            List<net.minecraft.network.chat.Component> translatedLines = new ArrayList<>(originalLines.size());
-            boolean loreChanged = false;
-            for (net.minecraft.network.chat.Component line : originalLines) {
-                net.minecraft.network.chat.Component translatedLine = translateItemNMS(line, player, workingCopy, ItemTranslationContext.LORE);
-                translatedLines.add(translatedLine);
-                if (translatedLine != line) {
-                    loreChanged = true;
+            if (!originalLines.isEmpty()) {
+                translatedLines = new ArrayList<>(originalLines.size());
+                for (net.minecraft.network.chat.Component line : originalLines) {
+                    net.minecraft.network.chat.Component translatedLine = translateItemNMS(line, player, bukkitStack, ItemTranslationContext.LORE);
+                    translatedLines.add(translatedLine);
+                    if (translatedLine != line) {
+                        loreChanged = true;
+                    }
                 }
-            }
-            if (loreChanged) {
-                workingCopy.set(DataComponents.LORE, new ItemLore(translatedLines));
-                needsTranslation = true;
+                if (loreChanged) {
+                    needsTranslation = true;
+                }
             }
         }
 
         if (modified || needsTranslation) {
+            if (workingCopy == null) {
+                workingCopy = untranslated.copy();
+            }
+            if (translatedCustomName != customName) {
+                workingCopy.set(DataComponents.CUSTOM_NAME, translatedCustomName);
+            }
+            if (translatedItemName != itemName) {
+                workingCopy.set(DataComponents.ITEM_NAME, translatedItemName);
+            }
+            if (loreChanged) {
+                workingCopy.set(DataComponents.LORE, new ItemLore(translatedLines));
+            }
+
             CustomData existing = workingCopy.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
             CompoundTag rootTag = existing.copyTag();
 
-            UUID id = ITEM_UUID_CACHE.get(untranslated);
+            UUID id = ITEM_UUID_CACHE.getIfPresent(untranslated);
             if (id == null) {
                 id = UUID.randomUUID();
                 ITEM_UUID_CACHE.put(untranslated, id);
@@ -581,9 +682,13 @@ public class ItemPacketModifier {
         CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
         if (customData == null) return stack;
 
+        boolean hasId = customData.contains("OriginalItemId");
+        boolean hasLegacy = !hasId && customData.contains("OriginalItem");
+        if (!hasId && !hasLegacy) return stack;
+
         CompoundTag rootTag = customData.copyTag();
 
-        if (rootTag.contains("OriginalItemId")) {
+        if (hasId) {
             Optional<String> idOpt = rootTag.getString("OriginalItemId");
             if (idOpt.isPresent()) {
                 try {
@@ -597,7 +702,7 @@ public class ItemPacketModifier {
                 } catch (IllegalArgumentException ignored) {
                 }
             }
-        } else if (rootTag.contains("OriginalItem")) {
+        } else {
             Optional<byte[]> optBytes = rootTag.getByteArray("OriginalItem");
             if (optBytes.isPresent() && optBytes.get().length > 0) {
                 try {
@@ -613,7 +718,27 @@ public class ItemPacketModifier {
         return stack;
     }
 
+    private static boolean containsTagChar(Component component) {
+        if (component instanceof TextComponent tc && tc.content().indexOf('<') >= 0) {
+            return true;
+        }
+        if (component instanceof TranslatableComponent tr) {
+            for (TranslationArgument arg : tr.arguments()) {
+                if (arg.value() instanceof Component comp && containsTagChar(comp)) {
+                    return true;
+                }
+            }
+        }
+        for (Component child : component.children()) {
+            if (containsTagChar(child)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static Component preProcessTags(Component component) {
+        if (!containsTagChar(component)) return component;
         return component
             .replaceText(b -> b.match(LANG_PATTERN)
                 .replacement((match, ignored) -> Component.translatable(match.group(1))))
@@ -623,12 +748,17 @@ public class ItemPacketModifier {
 
     public static net.minecraft.network.chat.Component translateItemNMS(net.minecraft.network.chat.Component vanilla, Player player, ItemStack stack, ItemTranslationContext context) {
         if (vanilla == null) return null;
-        Component original = PaperAdventure.asAdventure(vanilla);
-        Component adventure = preProcessTags(original);
         //? if <=26.2 {
         /*org.bukkit.inventory.ItemStack bukkitStack = CraftItemStack.asCraftMirror(stack);
-        *///?} else
+         *///?} else
         org.bukkit.inventory.ItemStack bukkitStack = CraftItemStack.asBukkitMirror(stack);
+        return translateItemNMS(vanilla, player, bukkitStack, context);
+    }
+
+    private static net.minecraft.network.chat.Component translateItemNMS(net.minecraft.network.chat.Component vanilla, Player player, org.bukkit.inventory.ItemStack bukkitStack, ItemTranslationContext context) {
+        if (vanilla == null) return null;
+        Component original = PaperAdventure.asAdventure(vanilla);
+        Component adventure = preProcessTags(original);
         Component translated = ServerTranslator.translateItemComponent(adventure, player, bukkitStack, context);
         if (translated.equals(original)) return vanilla;
         return PaperAdventure.asVanilla(translated);
@@ -636,8 +766,10 @@ public class ItemPacketModifier {
 
     public static net.minecraft.network.chat.Component translateNMS(net.minecraft.network.chat.Component vanilla, Player player) {
         if (vanilla == null) return null;
-        Component adventure = preProcessTags(PaperAdventure.asAdventure(vanilla));
+        Component original = PaperAdventure.asAdventure(vanilla);
+        Component adventure = preProcessTags(original);
         Component translated = ServerTranslator.translate(adventure, player);
+        if (translated.equals(original)) return vanilla;
         return PaperAdventure.asVanilla(translated);
     }
 }

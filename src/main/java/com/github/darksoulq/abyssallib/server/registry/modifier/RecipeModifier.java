@@ -12,7 +12,7 @@ public class RecipeModifier implements DeferredRegistryModifier {
 
     @Override
     public void onRegister(String id, Object value) {
-        if (value instanceof CustomRecipe recipe) {
+        if (value instanceof CustomRecipe recipe && RecipeLoader.isInitialized()) {
             RecipeLoader.registerToBukkit(recipe);
         }
     }
@@ -20,16 +20,10 @@ public class RecipeModifier implements DeferredRegistryModifier {
     @Override
     public void onUnload(String id, Object value) {
         if (value instanceof CustomRecipe recipe) {
-            //? if <=26.2 {
-            /*switch (recipe) {
-                case BukkitRecipeProvider provider -> Bukkit.removeRecipe((NamespacedKey) recipe.getKey(), true);
-                case PotionMixProvider provider -> Bukkit.getPotionBrewer().removePotionMix((NamespacedKey) recipe.getKey());
-                default -> {
-                }
+            NamespacedKey key = NamespacedKey.fromString(recipe.getKey().asString());
+            if (key != null) {
+                RecipeLoader.unregisterFromBukkit(key);
             }
-            *///?} else {
-            if (recipe instanceof BukkitRecipeProvider provider) Bukkit.removeRecipe((NamespacedKey) recipe.getKey(), true);
-            //?}
         }
     }
 }

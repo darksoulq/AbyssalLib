@@ -34,12 +34,7 @@ public final class AbyssalLib extends JavaPlugin {
     public static final ErrorTracker ERROR_TRACKER = ErrorTracker.contextAware();
     private final BukkitMetrics.Factory metrics = BukkitMetrics.factory()
         .token("f47c8167cf57b94da51af557fc7e3005")
-        .errorTracker(ERROR_TRACKER)
-        .addMetric(Metric.number("items", () -> Registries.ITEMS.getAll().size()))
-        .addMetric(Metric.number("blocks", () -> Registries.BLOCKS.getAll().size()))
-        .addMetric(Metric.number("entities", () -> Registries.ENTITIES.getAll().size()))
-        .addMetric(Metric.number("advancements", () -> Registries.ADVANCEMENTS.getAll().size()))
-        .addMetric(Metric.number("placeholders", () -> Registries.PLACEHOLDERS.getAll().size()));
+        .errorTracker(ERROR_TRACKER);
 
     @Override
     public void onEnable() {

@@ -2,6 +2,7 @@ package com.github.darksoulq.abyssallib.server.resource;
 
 import com.github.darksoulq.abyssallib.AbyssalLib;
 import com.github.darksoulq.abyssallib.common.util.FileUtils;
+import com.github.darksoulq.abyssallib.server.command.internal.ReloadCommand;
 import com.github.darksoulq.abyssallib.server.event.EventBus;
 import com.github.darksoulq.abyssallib.server.event.custom.server.ResourcePackCompileEvent;
 import com.github.darksoulq.abyssallib.server.event.custom.server.ResourcePackGenerateEvent;
@@ -15,6 +16,7 @@ import com.github.darksoulq.abyssallib.server.scheduler.Clock;
 import com.github.darksoulq.abyssallib.server.util.HookConstants;
 import com.github.darksoulq.abyssallib.world.item.Item;
 import com.github.darksoulq.abyssallib.world.item.component.builtin.ItemModel;
+import com.github.darksoulq.abyssallib.world.item.internal.GuiItem;
 import com.magmaguy.resourcepackmanager.api.ResourcePackManagerAPI;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.resource.ResourcePackInfo;
@@ -33,70 +35,71 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 /**
- * Handles creation, namespacing, and compilation of a resource pack.
- *
- * Output is written to a ZIP at
- * {@code pluginFolder/pack/output.zip}.
+ - Handles creation, namespacing, and compilation of a resource pack.
+ * <p>
+ - Output is written to a ZIP at
+ - {@code pluginFolder/pack/output.zip}.
  */
 public class ResourcePack {
-    public static final Set<String> EXTERNAL_CACHE = new HashSet<>();
+    public static final Set<String> EXTERNAL_CACHE = ConcurrentHashMap.newKeySet();
 
     /**
-     * Plugin that owns this pack.
+     - Plugin that owns this pack.
      */
     private final Plugin plugin;
 
     /**
-     * The modid.
+     - The pluginid.
      */
     private final String pluginId;
 
     /**
-     * Output path:
-     * {@code <plugin>/pack/resourcepack.zip}
+     - Output path:
+     - {@code <plugin>/pack/resourcepack.zip}
      */
     private final Path outputFile;
 
     /**
-     * The icon to use for the pack (can remain null)
+     - The icon to use for the pack (can remain null)
      */
     private Icon icon = null;
 
     /**
-     * The McMeta file of the pack (can be null)
+     - The McMeta file of the pack (can be null)
      */
     private PackMcMeta mcMeta = null;
 
     /**
-     * Files to write into the zip.
+     - Files to write into the zip.
      */
     private final Map<String, byte[]> files = new TreeMap<>();
 
     /**
-     * Namespace containers for assets.
+     - Namespace containers for assets.
      */
     private final Map<String, Namespace> namespaces = new HashMap<>();
 
     /**
-     * Tracks UUIDs for registered packs (used by the sending server).
+     - Tracks UUIDs for registered packs (used by the sending server).
      */
-    public static final Map<String, UUID> UUID_MAP = new HashMap<>();
+    public static final Map<String, UUID> UUID_MAP = new ConcurrentHashMap<>();
 
     /**
-     * Tracks SHA1 hashes of compiled packs.
+     - Tracks SHA1 hashes of compiled packs.
      */
-    public static final Map<String, String> HASH_MAP = new HashMap<>();
+    public static final Map<String, String> HASH_MAP = new ConcurrentHashMap<>();
 
     /**
-     * Creates a new resource pack instance.
-     *
-     * @param plugin   Owning plugin
-     * @param pluginId The modid
+     - Creates a new resource pack instance.
+     * <p>
+     - @param plugin   Owning plugin
+     - @param pluginId The modid
      */
     public ResourcePack(@NotNull Plugin plugin, @NotNull String pluginId) {
         this.plugin = plugin;
@@ -149,66 +152,66 @@ public class ResourcePack {
     }
 
     /**
-     * Returns or creates a namespace container.
-     *
-     * @param namespace Domain (e.g. {@code myplugin})
-     * @return Namespace container
+     - Returns or creates a namespace container.
+     * <p>
+     - @param namespace Domain (e.g. {@code myplugin})
+     - @return Namespace container
      */
     public @NotNull Namespace namespace(@NotNull String namespace) {
         return namespaces.computeIfAbsent(namespace, ns -> new Namespace(ns, this));
     }
 
     /**
-     * Sets the Icon for the pack.
-     *
-     * @param data The icon image data
+     - Sets the Icon for the pack.
+     * <p>
+     - @param data The icon image data
      */
     public void icon(byte[] data) {
         this.icon = new Icon(data);
     }
 
     /**
-     * Autoloads the Icon for this pack from
-     * {@code resourcepack/pack.png}
+     - Autoloads the Icon for this pack from
+     - {@code resourcepack/pack.png}
      */
     public void icon() {
         this.icon = new Icon(plugin);
     }
 
     /**
-     * Sets the pack.mcmeta of this resourcepack
-     *
-     * @param mcmeta The PackMcMeta instance
+     - Sets the pack.mcmeta of this resourcepack
+     * <p>
+     - @param mcmeta The PackMcMeta instance
      */
     public void mcmeta(PackMcMeta mcmeta) {
         this.mcMeta = mcmeta;
     }
 
     /**
-     * @return All namespaces in this pack
+     - @return All namespaces in this pack
      */
     public @NotNull Collection<Namespace> getNamespaces() {
         return namespaces.values();
     }
 
     /**
-     * @return Final path to the compiled ZIP
+     - @return Final path to the compiled ZIP
      */
     public @NotNull Path getOutputFile() {
         return outputFile;
     }
 
     /**
-     * @return Owning plugin
+     - @return Owning plugin
      */
     public @NotNull Plugin getPlugin() {
         return plugin;
     }
 
     /**
-     * Compiles and zips the pack contents asynchronously.
-     *
-     * @param override whether to generate zip if it has been generated before
+     - Compiles and zips the pack contents asynchronously.
+     * <p>
+     - @param override whether to generate zip if it has been generated before
      */
     public void compile(boolean override) {
         if (!override && outputFile.toFile().exists()) {
@@ -227,7 +230,7 @@ public class ResourcePack {
         files.clear();
 
         for (Namespace ns : namespaces.values()) {
-            Item icon = new Item(Key.key(ns.getNamespace(), "plugin_icon"), Material.GRASS_BLOCK);
+            Item icon = new GuiItem(Key.key(ns.getNamespace(), "plugin_icon"));
             Texture nsIcon = ns.getIcon();
             if (nsIcon == null) {
                 icon.setData(new ItemModel(NamespacedKey.fromString("apple")));
@@ -276,9 +279,9 @@ public class ResourcePack {
     }
 
     /**
-     * Compiles and registers the pack for sending to players.
-     *
-     * @param override whether to generate zip if it has been generated before.
+     - Compiles and registers the pack for sending to players.
+     * <p>
+     - @param override whether to generate zip if it has been generated before.
      */
     public void register(boolean override) {
         compile(override);
@@ -289,9 +292,9 @@ public class ResourcePack {
     }
 
     /**
-     * Registers this pack with ResourcePackManager.
-     *
-     * @param attempt the current attempt number (0-indexed)
+     - Registers this pack with ResourcePackManager.
+     * <p>
+     - @param attempt the current attempt number (0-indexed)
      */
     private void registerWithRspm(int attempt) {
         final int maxAttempts = 100;
@@ -326,26 +329,33 @@ public class ResourcePack {
     }
 
     /**
-     * Resends pack to either a list of players or whole server depending on argument
-     * Resends to everyone if RSPM is being used instead of builtin server
-     *
-     * @param players The players to send to, or null if to whole server
+     - Resends pack to either a list of players or whole server depending on argument
+     - Resends to everyone if RSPM is being used instead of builtin server
+     * <p>
+     - @param players The players to send to, or null if to whole server
      */
     public void resend(@Nullable List<Player> players) {
         if (!HASH_MAP.containsKey(pluginId) || !UUID_MAP.containsKey(pluginId)) return;
         if (AbyssalLib.PACK_SERVER.isEnabled()) {
-            if (players != null) {
-                players.forEach(p -> {
+            Collection<? extends Player> targets = players != null ? players : Bukkit.getOnlinePlayers();
+            if (AbyssalLib.CONFIG.rp.merge.get()) {
+                AbyssalLib.PACK_SERVER.buildMergedPack();
+                if (!AbyssalLib.PACK_SERVER.isMergedReady()) return;
+                for (Player p : targets) {
+                    String hostOverride = ReloadCommand.getHostOverride(p.getAddress(), p.getVirtualHost());
+                    p.sendResourcePacks(ResourcePackInfo.resourcePackInfo()
+                        .id(AbyssalLib.PACK_SERVER.getMergedPackUuid())
+                        .uri(URI.create(AbyssalLib.PACK_SERVER.getUrl(PackServer.MERGED_PACK_ID, hostOverride)))
+                        .hash(AbyssalLib.PACK_SERVER.getMergedPackHash()));
+                }
+            } else {
+                for (Player p : targets) {
+                    String hostOverride = ReloadCommand.getHostOverride(p.getAddress(), p.getVirtualHost());
                     p.sendResourcePacks(ResourcePackInfo.resourcePackInfo()
                         .id(UUID_MAP.get(pluginId))
-                        .uri(URI.create(AbyssalLib.PACK_SERVER.getUrl(pluginId)))
+                        .uri(URI.create(AbyssalLib.PACK_SERVER.getUrl(pluginId, hostOverride)))
                         .hash(HASH_MAP.get(pluginId)));
-                });
-            } else {
-                Bukkit.getServer().sendResourcePacks(ResourcePackInfo.resourcePackInfo()
-                    .id(UUID_MAP.get(pluginId))
-                    .uri(URI.create(AbyssalLib.PACK_SERVER.getUrl(pluginId)))
-                    .hash(HASH_MAP.get(pluginId)));
+                }
             }
         } else if (HookConstants.isEnabled(HookConstants.Plugin.RSPM)) {
             ResourcePackManagerAPI.reloadResourcePack();
@@ -353,30 +363,30 @@ public class ResourcePack {
     }
 
     /**
-     * Adds a raw binary file to the pack.
-     *
-     * @param path Pack-relative path
-     * @param data File data
+     - Adds a raw binary file to the pack.
+     * <p>
+     - @param path Pack-relative path
+     - @param data File data
      */
     protected void put(@NotNull String path, byte @NotNull [] data) {
         files.put(path, data);
     }
 
     /**
-     * Adds a UTF-8 text file to the pack.
-     *
-     * @param path Pack-relative path
-     * @param text File content
+     - Adds a UTF-8 text file to the pack.
+     * <p>
+     - @param path Pack-relative path
+     - @param text File content
      */
     protected void put(@NotNull String path, @NotNull String text) {
         files.put(path, text.getBytes(StandardCharsets.UTF_8));
     }
 
     /**
-     * Builds the default
-     * {@code pack.mcmeta} file as a string.
-     *
-     * @return JSON content of pack.mcmeta
+     - Builds the default
+     - {@code pack.mcmeta} file as a string.
+     * <p>
+     - @return JSON content of pack.mcmeta
      */
     private @NotNull String generatePackMeta() {
         return "{\n  \"pack\": {\n    \"pack_format\": 55,\n    \"description\": \"" + pluginId + " internal Resource Pack\"\n  }\n}";

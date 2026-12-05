@@ -3,19 +3,21 @@ package com.github.darksoulq.abyssallib.common.config.internal;
 import com.github.darksoulq.abyssallib.common.config.Config;
 import com.github.darksoulq.abyssallib.common.serialization.Codec;
 import com.github.darksoulq.abyssallib.common.serialization.Codecs;
+import com.github.darksoulq.abyssallib.common.serialization.fixer.DataFixer;
 import com.github.darksoulq.abyssallib.common.util.Either;
 
 import java.util.List;
 import java.util.Map;
 
 public class PluginConfig {
-    public Config cfg = new Config("abyssallib", "config").schema(1).apply();
+    public Config cfg = new Config("abyssallib", "config").schema(2)
+        .fix(1, DataFixer.removeKey("books"))
+        .apply();
     public Config.Value<Boolean> metrics;
     public ResourcePack rp;
     public SpawnLimits spawnLimits;
     public Features features;
     public Permissions permissions;
-    public Books books;
 
     public PluginConfig() {
         metrics = cfg.value("metrics", true);
@@ -23,7 +25,6 @@ public class PluginConfig {
         spawnLimits = new SpawnLimits(cfg);
         features = new Features(cfg);
         permissions = new Permissions(cfg);
-        books = new Books(cfg);
     }
 
     public static class SpawnLimits {
@@ -46,6 +47,8 @@ public class PluginConfig {
     public static class ResourcePack {
         public Config.Value<Boolean> enabled;
         public Config.Value<Boolean> compress;
+        public Config.Value<Boolean> merge;
+        public Config.Value<List<String>> mergePriority;
         public Config.Value<SendPhase> sendPhase;
         public Config.Value<String> protocol;
         public Config.Value<String> ip;
@@ -66,6 +69,10 @@ public class PluginConfig {
             externalPacks = cfg.value("resource-pack.external_packs", List.of(), Codec.either(Codec.map(Codecs.STRING, Codecs.BOOLEAN), Codecs.STRING).list())
                 .withComment("List of external resource pack paths to include.");
             compress = cfg.value("resource-pack.compress", true);
+            merge = cfg.value("resource-pack.merge", false)
+                .withComment("Whether to merge all registered resource packs into a single pack.");
+            mergePriority = cfg.value("resource-pack.merge_priority", List.of(), Codecs.STRING.list())
+                .withComment("Priority order for pack merging (top = highest priority). New packs are appended automatically.");
         }
     }
 
@@ -137,20 +144,6 @@ public class PluginConfig {
                 .withComment("Whether the Energy API should be enabled", "DO NOT disable it if using a plugin that depends on it");
             enableNaturalSpawning = cfg.value("features.enable_natural_spawning", false);
             enableCustomBreakSpeeds = cfg.value("features.enable_custom_break_speeds", true);
-        }
-    }
-
-    public static class Books {
-        public Config.Value<Boolean> webEnabled;
-        public Config.Value<String> webProtocol;
-        public Config.Value<String> webIp;
-        public Config.Value<Integer> webPort;
-
-        public Books(Config cfg) {
-            webEnabled = cfg.value("books.web.enabled", true);
-            webProtocol = cfg.value("books.web.protocol", "http");
-            webIp = cfg.value("books.web.ip", "127.0.0.1");
-            webPort = cfg.value("books.web.port", 8082);
         }
     }
 

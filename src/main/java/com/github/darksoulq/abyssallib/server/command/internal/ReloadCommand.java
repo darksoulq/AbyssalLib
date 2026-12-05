@@ -8,7 +8,7 @@ import com.github.darksoulq.abyssallib.server.command.CommandBus;
 import com.github.darksoulq.abyssallib.server.command.CommandResult;
 import com.github.darksoulq.abyssallib.server.command.DefaultConditions;
 import com.github.darksoulq.abyssallib.server.permission.internal.PluginPermissions;
-import com.github.darksoulq.abyssallib.server.resource.ResourcePack;
+import com.github.darksoulq.abyssallib.server.resource.PackServer;
 import com.github.darksoulq.abyssallib.server.translation.ServerTranslator;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -51,6 +51,7 @@ public class ReloadCommand extends BaseCommand {
             refreshInternalPacks();
             if (AbyssalLib.PACK_SERVER != null) {
                 AbyssalLib.PACK_SERVER.loadThirdPartyPacks();
+                AbyssalLib.PACK_SERVER.buildMergedPack();
             }
             for (Player player : Bukkit.getOnlinePlayers()) {
                 String hostOverride = getHostOverride(player.getAddress(), player.getVirtualHost());
@@ -82,21 +83,29 @@ public class ReloadCommand extends BaseCommand {
     }
 
     public static void loadRPInfos(List<ResourcePackInfo> rps, boolean reload, String hostOverride) {
-        if (reload) AbyssalLib.PACK_SERVER.loadThirdPartyPacks();
-        for (String pluginId : AbyssalLib.PACK_SERVER.registeredPluginIDs()) {
+        if (reload) {
+            AbyssalLib.PACK_SERVER.loadThirdPartyPacks();
+            AbyssalLib.PACK_SERVER.buildMergedPack();
+        }
+        if (AbyssalLib.PACK_SERVER.isMergedReady()) {
             rps.add(ResourcePackInfo.resourcePackInfo()
-                .id(UUID_MAP.get(pluginId))
-                .uri(URI.create(AbyssalLib.PACK_SERVER.getUrl(pluginId, hostOverride)))
-                .hash(HASH_MAP.get(pluginId))
+                .id(AbyssalLib.PACK_SERVER.getMergedPackUuid())
+                .uri(URI.create(AbyssalLib.PACK_SERVER.getUrl(PackServer.MERGED_PACK_ID, hostOverride)))
+                .hash(AbyssalLib.PACK_SERVER.getMergedPackHash())
                 .build()
             );
+            return;
         }
-        for (String path : ResourcePack.EXTERNAL_CACHE) {
+        for (String pluginId : AbyssalLib.PACK_SERVER.registeredPluginIDs()) {
+            UUID id = UUID_MAP.get(pluginId);
+            String hash = HASH_MAP.get(pluginId);
+            if (id == null || hash == null) continue;
             rps.add(ResourcePackInfo.resourcePackInfo()
-                .id(UUID_MAP.get(path))
-                .uri(URI.create(AbyssalLib.PACK_SERVER.getUrl(path, hostOverride)))
-                .hash(HASH_MAP.get(path))
-                .build());
+                .id(id)
+                .uri(URI.create(AbyssalLib.PACK_SERVER.getUrl(pluginId, hostOverride)))
+                .hash(hash)
+                .build()
+            );
         }
     }
 
