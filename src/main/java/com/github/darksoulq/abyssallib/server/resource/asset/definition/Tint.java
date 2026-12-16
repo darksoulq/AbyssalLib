@@ -9,270 +9,89 @@ public interface Tint {
 
     Map<String, Object> toJson();
 
-    class Constant implements Tint {
-        private String type = "int";
-        private int value = 0;
-        private int[] values = new int[3]; // max three
+    abstract class ColorTint implements Tint {
+        private final String id;
+        private final String key;
+        private final Object color;
 
-        public Constant(String type) {
-            if (!"int".equals(type) && !"list".equals(type)) {
-                throw new IllegalArgumentException(type + " is not a valid type!");
-            }
-            this.type = type;
+        protected ColorTint(String id, String key, int rgb) {
+            this.id = id;
+            this.key = key;
+            this.color = rgb;
         }
 
-        public Constant value(int value) {
-            this.value = value;
-            return this;
-        }
-
-        public Constant values(int[] values) {
-            this.values = values;
-            return this;
+        protected ColorTint(String id, String key, float r, float g, float b) {
+            this.id = id;
+            this.key = key;
+            this.color = List.of(r, g, b);
         }
 
         @Override
         public String id() {
-            return "minecraft:constant";
+            return id;
         }
 
         @Override
         public Map<String, Object> toJson() {
             Map<String, Object> json = new LinkedHashMap<>();
-            json.put("type", id());
-            json.put("value", "int".equals(type) ? value : List.of(values));
+            json.put("type", id);
+            json.put(key, color);
             return json;
         }
     }
 
-    class CustomModelData implements Tint {
-        public String type = "int";
-        public int index;
-        public int value = 0;
-        public int[] values = new int[3]; // max three
+    final class Constant extends ColorTint {
+        public Constant(int rgb) { super("minecraft:constant", "value", rgb); }
+        public Constant(float r, float g, float b) { super("minecraft:constant", "value", r, g, b); }
+    }
 
-        public CustomModelData(String type, int index) {
-            if (!"int".equals(type) && !"list".equals(type)) {
-                throw new IllegalArgumentException(type + " is not a valid type!");
-            }
-            this.type = type;
+    final class Dye extends ColorTint {
+        public Dye(int rgb) { super("minecraft:dye", "default", rgb); }
+        public Dye(float r, float g, float b) { super("minecraft:dye", "default", r, g, b); }
+    }
+
+    final class Firework extends ColorTint {
+        public Firework(int rgb) { super("minecraft:firework", "default", rgb); }
+        public Firework(float r, float g, float b) { super("minecraft:firework", "default", r, g, b); }
+    }
+
+    final class MapColor extends ColorTint {
+        public MapColor(int rgb) { super("minecraft:map_color", "default", rgb); }
+        public MapColor(float r, float g, float b) { super("minecraft:map_color", "default", r, g, b); }
+    }
+
+    final class Potion extends ColorTint {
+        public Potion(int rgb) { super("minecraft:potion", "default", rgb); }
+        public Potion(float r, float g, float b) { super("minecraft:potion", "default", r, g, b); }
+    }
+
+    final class Team extends ColorTint {
+        public Team(int rgb) { super("minecraft:team", "default", rgb); }
+        public Team(float r, float g, float b) { super("minecraft:team", "default", r, g, b); }
+    }
+
+    final class CustomModelData extends ColorTint {
+        private final int index;
+
+        public CustomModelData(int index, int rgb) {
+            super("minecraft:custom_model_data", "default", rgb);
             this.index = index;
         }
 
-        public CustomModelData value(int value) {
-            this.value = value;
-            return this;
-        }
-
-        public CustomModelData values(int[] values) {
-            this.values = values;
-            return this;
-        }
-
-        @Override
-        public String id() {
-            return "minecraft:custom_model_data";
+        public CustomModelData(int index, float r, float g, float b) {
+            super("minecraft:custom_model_data", "default", r, g, b);
+            this.index = index;
         }
 
         @Override
         public Map<String, Object> toJson() {
-            Map<String, Object> json = new LinkedHashMap<>();
-            json.put("type", id());
-            json.put("index", index);
-            json.put("value", "int".equals(type) ? value : List.of(values));
+            Map<String, Object> json = super.toJson();
+            if (index != 0) json.put("index", index);
             return json;
         }
     }
 
-    class Dye implements Tint {
-        public String type = "int";
-        public int value = 0;
-        public int[] values = new int[3]; // max three
-
-        public Dye(String type) {
-            if (!"int".equals(type) && !"list".equals(type)) {
-                throw new IllegalArgumentException(type + " is not a valid type!");
-            }
-            this.type = type;
-        }
-
-        public Dye value(int value) {
-            this.value = value;
-            return this;
-        }
-
-        public Dye values(int[] values) {
-            this.values = values;
-            return this;
-        }
-
-        @Override
-        public String id() {
-            return "minecraft:dye";
-        }
-
-        @Override
-        public Map<String, Object> toJson() {
-            Map<String, Object> json = new LinkedHashMap<>();
-            json.put("type", id());
-            json.put("value", "int".equals(type) ? value : List.of(values));
-            return json;
-        }
-    }
-
-    class Firework implements Tint {
-        public String type = "int";
-        public int value = 0;
-        public int[] values = new int[3]; // max three
-
-        public Firework(String type) {
-            if (!"int".equals(type) && !"list".equals(type)) {
-                throw new IllegalArgumentException(type + " is not a valid type!");
-            }
-            this.type = type;
-        }
-
-        public Firework value(int value) {
-            this.value = value;
-            return this;
-        }
-
-        public Firework values(int[] values) {
-            this.values = values;
-            return this;
-        }
-
-        @Override
-        public String id() {
-            return "minecraft:firework";
-        }
-
-        @Override
-        public Map<String, Object> toJson() {
-            Map<String, Object> json = new LinkedHashMap<>();
-            json.put("type", id());
-            json.put("value", "int".equals(type) ? value : List.of(values));
-            return json;
-        }
-    }
-
-    class MapColor implements Tint {
-        public String type = "int";
-        public int value = 0;
-        public int[] values = new int[3]; // max three
-
-        public MapColor(String type) {
-            if (!"int".equals(type) && !"list".equals(type)) {
-                throw new IllegalArgumentException(type + " is not a valid type!");
-            }
-            this.type = type;
-        }
-
-        public MapColor value(int value) {
-            this.value = value;
-            return this;
-        }
-
-        public MapColor values(int[] values) {
-            this.values = values;
-            return this;
-        }
-
-        @Override
-        public String id() {
-            return "minecraft:map_color";
-        }
-
-        @Override
-        public Map<String, Object> toJson() {
-            Map<String, Object> json = new LinkedHashMap<>();
-            json.put("type", id());
-            json.put("value", "int".equals(type) ? value : List.of(values));
-            return json;
-        }
-    }
-
-    class Potion implements Tint {
-        public String type = "int";
-        public int value = 0;
-        public int[] values = new int[3]; // max three
-
-        public Potion(String type) {
-            if (!"int".equals(type) && !"list".equals(type)) {
-                throw new IllegalArgumentException(type + " is not a valid type!");
-            }
-            this.type = type;
-        }
-
-        public Potion value(int value) {
-            this.value = value;
-            return this;
-        }
-
-        public Potion values(int[] values) {
-            this.values = values;
-            return this;
-        }
-
-        @Override
-        public String id() {
-            return "minecraft:potion";
-        }
-
-        @Override
-        public Map<String, Object> toJson() {
-            Map<String, Object> json = new LinkedHashMap<>();
-            json.put("type", id());
-            json.put("value", "int".equals(type) ? value : List.of(values));
-            return json;
-        }
-    }
-
-    class Team implements Tint {
-        public String type = "int";
-        public int value = 0;
-        public int[] values = new int[3]; // max three
-
-        public Team(String type) {
-            if (!"int".equals(type) && !"list".equals(type)) {
-                throw new IllegalArgumentException(type + " is not a valid type!");
-            }
-            this.type = type;
-        }
-
-        public Team value(int value) {
-            this.value = value;
-            return this;
-        }
-
-        public Team values(int[] values) {
-            this.values = values;
-            return this;
-        }
-
-        @Override
-        public String id() {
-            return "minecraft:team";
-        }
-
-        @Override
-        public Map<String, Object> toJson() {
-            Map<String, Object> json = new LinkedHashMap<>();
-            json.put("type", id());
-            json.put("value", "int".equals(type) ? value : List.of(values));
-            return json;
-        }
-    }
-
-    class Grass implements Tint {
-        public int temperature = 0;
-        public int downfall = 0;
-
-        public Grass(int temperature, int downfall) {
-            this.temperature = temperature;
-            this.downfall = downfall;
-        }
-
+    record Grass(float temperature, float downfall) implements Tint {
         @Override
         public String id() {
             return "minecraft:grass";

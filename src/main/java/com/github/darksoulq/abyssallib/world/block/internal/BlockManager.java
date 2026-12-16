@@ -388,6 +388,13 @@ public class BlockManager {
         return BLOCKS.get(new BlockPos(loc));
     }
 
+    public static CustomBlock get(World world, int x, int y, int z) {
+        if (world == null) return null;
+        Map<BlockPos, CustomBlock> region = BLOCKS.getRegion(new RegionKey(world.getUID(), x >> 4, z >> 4));
+        if (region.isEmpty()) return null;
+        return region.get(new BlockPos(new Location(world, x, y, z)));
+    }
+
     public static void remove(CustomBlock block) {
         remove(block.getLocation());
     }

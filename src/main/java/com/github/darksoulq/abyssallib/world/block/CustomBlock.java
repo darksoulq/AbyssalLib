@@ -19,6 +19,7 @@ import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.block.sign.Side;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
@@ -42,6 +43,11 @@ import java.util.function.Supplier;
  * with modified {@link BlockProperties}.
  */
 public class CustomBlock implements Cloneable, Locatable {
+
+    public enum StateCheckMode {
+        TICK,
+        STATE_CHANGE
+    }
 
     /**
      * The unique identifier of this block.
@@ -466,14 +472,18 @@ public class CustomBlock implements Cloneable, Locatable {
     public void onRandomTick() {
     }
 
+    public StateCheckMode getStateCheckMode() {
+        return StateCheckMode.STATE_CHANGE;
+    }
+
     /**
      * Validates whether the block is still correct state or not.
      *
-     * @param block the block to check
+     * @param data the block data to check
      * @return whether its valid
      */
-    public boolean isValidState(Block block) {
-        return block.getType() == material;
+    public boolean isValidState(BlockData data) {
+        return data.getMaterial() == material;
     }
 
     /**
@@ -491,10 +501,13 @@ public class CustomBlock implements Cloneable, Locatable {
                     return;
                 }
 
-                if (!isValidState(location.getBlock())) {
-                    stopTicking();
-                    BlockManager.remove(location);
-                    return;
+                if (getStateCheckMode() == StateCheckMode.TICK) {
+                    BlockData data = location.getWorld().getBlockData(location.getBlockX(), location.getBlockY(), location.getBlockZ());
+                    if (!isValidState(data)) {
+                        stopTicking();
+                        BlockManager.remove(location);
+                        return;
+                    }
                 }
 
                 onTick();

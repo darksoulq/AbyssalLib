@@ -8,6 +8,7 @@ import com.github.darksoulq.abyssallib.server.event.SubscribeEvent;
 import com.github.darksoulq.abyssallib.server.event.custom.block.BlockBrokenEvent;
 import com.github.darksoulq.abyssallib.server.event.custom.block.BlockInteractionEvent;
 import com.github.darksoulq.abyssallib.server.event.custom.block.BlockPlacedEvent;
+import com.github.darksoulq.abyssallib.server.event.custom.server.PacketSendEvent;
 import com.github.darksoulq.abyssallib.server.registry.Registries;
 import com.github.darksoulq.abyssallib.server.scheduler.Clock;
 import com.github.darksoulq.abyssallib.world.block.BlockProperties;
@@ -25,9 +26,15 @@ import com.github.darksoulq.abyssallib.world.util.BlockPersistentData;
 import io.papermc.paper.event.block.BlockBreakProgressUpdateEvent;
 import io.papermc.paper.event.entity.EntityMoveEvent;
 import net.kyori.adventure.key.Key;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
 import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Cancellable;
@@ -46,8 +53,14 @@ import org.bukkit.inventory.ItemStack;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 
 public class BlockEvents {
+
+    private static final AtomicReferenceArray<Packet<?>> RECENT_PACKETS = new AtomicReferenceArray<>(64);
+    private static final Set<BlockManager.BlockPos> PENDING_REMOVALS = ConcurrentHashMap.newKeySet();
 
     @SubscribeEvent(ignoreCancelled = false)
     public void onServerTick(ServerTickEndEvent event) {
@@ -67,6 +80,53 @@ public class BlockEvents {
     public void onBlockDamageAbort(BlockDamageAbortEvent event) {
         if (AbyssalLib.CONFIG.features.enableCustomBreakSpeeds.get()) {
             BreakingService.getInstance().forceReset(event.getPlayer());
+        }
+    }
+
+    @SubscribeEvent(ignoreCancelled = false)
+    public void onPacketSend(PacketSendEvent event) {
+        Packet<?> packet = event.getPacket();
+        boolean isSingle = packet instanceof ClientboundBlockUpdatePacket;
+        boolean isSection = !isSingle && packet instanceof ClientboundSectionBlocksUpdatePacket;
+        if (!isSingle && !isSection) return;
+
+        int slot = System.identityHashCode(packet) & 63;
+        if (RECENT_PACKETS.getAndSet(slot, packet) == packet) return;
+
+        World world = event.getPlayer().getWorld();
+        if (isSingle) {
+            ClientboundBlockUpdatePacket update = (ClientboundBlockUpdatePacket) packet;
+            handleBlockStateChange(world, update.getPos(), update.getBlockState());
+        } else {
+            ClientboundSectionBlocksUpdatePacket sectionUpdate = (ClientboundSectionBlocksUpdatePacket) packet;
+            sectionUpdate.runUpdates((pos, state) -> handleBlockStateChange(world, pos, state));
+        }
+    }
+
+    private void handleBlockStateChange(World world, BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
+        CustomBlock block = BlockManager.get(world, pos.getX(), pos.getY(), pos.getZ());
+        if (block == null || block.getStateCheckMode() != CustomBlock.StateCheckMode.STATE_CHANGE) return;
+
+        Location loc = block.getLocation();
+        //? if 1.21.11 {
+        /*BlockData data = state.createCraftBlockData();
+        *///?} else {
+        BlockData data = state.asBlockData();
+        //?}
+        if (!block.isValidState(data)) {
+            BlockManager.BlockPos blockPos = new BlockManager.BlockPos(loc);
+            if (!PENDING_REMOVALS.add(blockPos)) return;
+
+            AbyssalLib.SCHEDULER.schedule(() -> {
+                try {
+                    CustomBlock current = BlockManager.get(loc);
+                    if (current != null && !current.isValidState(data)) {
+                        BlockManager.remove(loc);
+                    }
+                } finally {
+                    PENDING_REMOVALS.remove(blockPos);
+                }
+            }).region(loc).once();
         }
     }
 
@@ -178,7 +238,7 @@ public class BlockEvents {
 
     @SubscribeEvent(ignoreCancelled = false)
     public void onMultiBlockPlace(BlockMultiPlaceEvent event) {
-        for (org.bukkit.block.BlockState state : event.getReplacedBlockStates()) {
+        for (BlockState state : event.getReplacedBlockStates()) {
             if (BlockManager.get(state.getLocation()) != null) {
                 event.setCancelled(true);
                 return;

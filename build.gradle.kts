@@ -2,6 +2,10 @@ import org.yaml.snakeyaml.Yaml
 import java.io.File
 import java.util.LinkedHashMap
 import net.thebugmc.gradle.sonatypepublisher.PublishingType
+import org.gradle.api.publish.maven.tasks.AbstractPublishToMaven
+import org.gradle.api.publish.maven.tasks.GenerateMavenPom
+import org.gradle.api.publish.tasks.GenerateModuleMetadata
+import org.gradle.plugins.signing.Sign
 
 buildscript {
     repositories { mavenCentral() }
@@ -19,7 +23,7 @@ plugins {
 
 group = "io.github.darksoulq"
 val mcVersion = stonecutter.current.project
-version = "2.5.0-mc.${mcVersion}-alpha.10"
+version = "2.5.0-mc.${mcVersion}-alpha.13"
 
 val yamlParser = Yaml()
 
